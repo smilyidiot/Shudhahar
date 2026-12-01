@@ -1,0 +1,4 @@
+# Project-local PHP/Composer toolchain (not source, not portable across machines)
+.tools/
+
+# Will be added to as the Laravel app is scaffolded (vendor/, node_modules/, .env, etc.)
