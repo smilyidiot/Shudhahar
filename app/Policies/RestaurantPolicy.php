@@ -9,11 +9,11 @@ use Illuminate\Auth\Access\Response;
 class RestaurantPolicy
 {
     /**
-     * Determine whether the user can view any models.
+     * Determine whether the user can view any models (the officer queue).
      */
     public function viewAny(User $user): bool
     {
-        return false;
+        return $user->hasRole('officer');
     }
 
     /**
@@ -21,7 +21,7 @@ class RestaurantPolicy
      */
     public function view(User $user, Restaurant $restaurant): bool
     {
-        return $user->id === $restaurant->owner_id;
+        return $user->id === $restaurant->owner_id || $user->hasRole('officer');
     }
 
     /**
@@ -30,6 +30,16 @@ class RestaurantPolicy
     public function create(User $user): bool
     {
         return $user->hasRole('owner');
+    }
+
+    /**
+     * Determine whether the user can approve all documents and mark the
+     * restaurant verified. Simplified for the demo: any officer, no
+     * jurisdiction scoping yet (tracked in PROJECT_SPEC.md's backlog).
+     */
+    public function review(User $user, Restaurant $restaurant): bool
+    {
+        return $user->hasRole('officer');
     }
 
     /**

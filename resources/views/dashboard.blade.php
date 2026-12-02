@@ -9,12 +9,12 @@
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             @if (auth()->user()->hasRole('owner'))
                 @livewire('owner.register-restaurant')
+            @elseif (auth()->user()->hasRole('officer'))
+                @livewire('officer.review-queue')
             @else
                 <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                     <div class="p-6 text-gray-900">
-                        @if (auth()->user()->hasRole('officer'))
-                            {{ __('Officer dashboard — jurisdiction review queue coming soon.') }}
-                        @elseif (auth()->user()->hasRole('admin'))
+                        @if (auth()->user()->hasRole('admin'))
                             {{ __('Admin dashboard — jurisdiction and officer management coming soon.') }}
                         @else
                             {{ __('Welcome — restaurant search coming soon.') }}
