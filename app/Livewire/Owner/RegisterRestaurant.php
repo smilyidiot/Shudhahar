@@ -67,6 +67,16 @@ class RegisterRestaurant extends Component
      */
     public ?string $activeCategoryValue = null;
 
+    /**
+     * Pending expiry-date input per category value, bound to the date
+     * field next to Upload/Re-upload — optional, and only meaningful for
+     * categories that are genuinely a renewable certificate (see
+     * DocumentCategory::guidance()).
+     *
+     * @var array<string, string|null>
+     */
+    public array $expiryDates = [];
+
     public function mount(): void
     {
         $this->existing = Restaurant::with('documents')->where('owner_id', Auth::id())->first();
@@ -134,6 +144,9 @@ class RegisterRestaurant extends Component
     {
         $this->panel = 'document';
         $this->activeCategoryValue = $categoryValue;
+
+        $document = $this->existing?->documents->firstWhere('category', $categoryValue);
+        $this->expiryDates[$categoryValue] = $document?->expiry_date?->format('Y-m-d');
     }
 
     public function closePanel(): void
@@ -167,6 +180,7 @@ class RegisterRestaurant extends Component
 
         $this->validate([
             "uploads.{$categoryValue}" => ['required', 'file', 'max:5120'],
+            "expiryDates.{$categoryValue}" => ['nullable', 'date'],
         ]);
 
         $path = $this->uploads[$categoryValue]->store(
@@ -180,7 +194,7 @@ class RegisterRestaurant extends Component
         // document back to 'pending' on re-upload.
         $document = Document::updateOrCreate(
             ['restaurant_id' => $this->existing->id, 'category' => $category],
-            ['file_path' => $path]
+            ['file_path' => $path, 'expiry_date' => $this->expiryDates[$categoryValue] ?? null]
         );
         $document->status = DocumentStatus::Pending;
         $document->notes = null;

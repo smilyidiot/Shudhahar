@@ -175,6 +175,22 @@
                                 ])>
                                     {{ ucfirst($this->activeDocument->status->value) }}
                                 </span>
+                                @if ($this->activeDocument->expiry_status)
+                                    <span @class([
+                                        'ml-1.5 inline-block px-2.5 py-1 text-xs font-medium rounded-full',
+                                        'bg-emerald-50 text-emerald-700' => $this->activeDocument->expiry_status === 'valid',
+                                        'bg-amber-50 text-amber-700' => $this->activeDocument->expiry_status === 'expiring_soon',
+                                        'bg-rose-50 text-rose-700' => $this->activeDocument->expiry_status === 'expired',
+                                    ])>
+                                        @if ($this->activeDocument->expiry_status === 'expired')
+                                            {{ __('Expired') }} {{ $this->activeDocument->expiry_date->format('d M Y') }}
+                                        @elseif ($this->activeDocument->expiry_status === 'expiring_soon')
+                                            {{ __('Expiring') }} {{ $this->activeDocument->expiry_date->format('d M Y') }}
+                                        @else
+                                            {{ __('Valid until') }} {{ $this->activeDocument->expiry_date->format('d M Y') }}
+                                        @endif
+                                    </span>
+                                @endif
                                 @if ($this->activeDocument->status->value === 'rejected' && $this->activeDocument->notes)
                                     <p class="text-sm text-rose-700 mt-2">{{ __('Officer note') }}: {{ $this->activeDocument->notes }}</p>
                                 @endif
@@ -200,6 +216,10 @@
                                     </li>
                                 @endforeach
                             </ul>
+                            <a href="{{ $guidance['source']['url'] }}" target="_blank" rel="noopener"
+                               class="mt-2 inline-block text-xs text-stone-400 hover:text-stone-600 underline underline-offset-2 transition-colors duration-150">
+                                {{ __('Source') }}: {{ $guidance['source']['label'] }}
+                            </a>
                         </div>
 
                         <div class="border-t border-stone-100 pt-4 space-y-3">
@@ -224,6 +244,14 @@
                             <div class="flex flex-col gap-3 pt-1">
                                 <input type="file" wire:model="uploads.{{ $activeCategoryValue }}"
                                        class="min-w-0 max-w-full text-sm text-stone-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-stone-100 file:text-stone-700 hover:file:bg-stone-200 file:transition-colors">
+
+                                <div>
+                                    <x-input-label for="expiry-date-{{ $activeCategoryValue }}" :value="__('Expiry Date (optional)')" />
+                                    <input type="date" wire:model="expiryDates.{{ $activeCategoryValue }}" id="expiry-date-{{ $activeCategoryValue }}"
+                                           class="border-stone-300 bg-stone-50/50 focus:bg-white focus:border-accent-400 focus:ring-accent-400 rounded-lg shadow-sm text-sm mt-1.5 transition-colors duration-200">
+                                    <x-input-error :messages="$errors->get('expiryDates.'.$activeCategoryValue)" class="mt-1" />
+                                </div>
+
                                 <x-secondary-button wire:click="uploadDocument('{{ $activeCategoryValue }}')" wire:loading.attr="disabled" class="self-start">
                                     {{ $this->activeDocument ? __('Re-upload') : __('Upload') }}
                                 </x-secondary-button>

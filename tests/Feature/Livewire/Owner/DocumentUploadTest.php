@@ -88,6 +88,55 @@ class DocumentUploadTest extends TestCase
         ]);
     }
 
+    public function test_an_optional_expiry_date_is_saved_with_the_upload(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('owner');
+        Restaurant::factory()->create(['owner_id' => $owner->id, 'status' => RestaurantStatus::Draft]);
+
+        Livewire::actingAs($owner)
+            ->test(RegisterRestaurant::class)
+            ->set('uploads.staff_health', UploadedFile::fake()->create('medical-cert.pdf', 100))
+            ->set('expiryDates.staff_health', '2027-06-15')
+            ->call('uploadDocument', 'staff_health')
+            ->assertHasNoErrors();
+
+        $document = Document::where('category', DocumentCategory::StaffHealth)->firstOrFail();
+        $this->assertSame('2027-06-15', $document->expiry_date->toDateString());
+    }
+
+    public function test_the_expiry_date_is_optional_and_can_be_left_blank(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('owner');
+        Restaurant::factory()->create(['owner_id' => $owner->id, 'status' => RestaurantStatus::Draft]);
+
+        Livewire::actingAs($owner)
+            ->test(RegisterRestaurant::class)
+            ->set('uploads.cleanliness', UploadedFile::fake()->create('cleanliness.pdf', 100))
+            ->call('uploadDocument', 'cleanliness')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('documents', [
+            'category' => DocumentCategory::Cleanliness->value,
+            'expiry_date' => null,
+        ]);
+    }
+
+    public function test_an_invalid_expiry_date_is_rejected(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('owner');
+        Restaurant::factory()->create(['owner_id' => $owner->id, 'status' => RestaurantStatus::Draft]);
+
+        Livewire::actingAs($owner)
+            ->test(RegisterRestaurant::class)
+            ->set('uploads.cleanliness', UploadedFile::fake()->create('cleanliness.pdf', 100))
+            ->set('expiryDates.cleanliness', 'not-a-date')
+            ->call('uploadDocument', 'cleanliness')
+            ->assertHasErrors(['expiryDates.cleanliness']);
+    }
+
     public function test_a_non_owner_cannot_upload_to_someone_elses_restaurant(): void
     {
         $owner = User::factory()->create();

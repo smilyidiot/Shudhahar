@@ -155,6 +155,6 @@ class RegisterRestaurantTest extends TestCase
             ->assertSet('panel', 'document')
             ->assertSee('Fire Safety NOC')
             ->assertSee('Why this matters')
-            ->assertSee('No-Objection Certificate issued by the local fire department');
+            ->assertSee('A No-Objection Certificate must be obtained from the local fire department before operating');
     }
 }
