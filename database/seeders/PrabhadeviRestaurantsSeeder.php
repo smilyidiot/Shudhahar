@@ -15,9 +15,10 @@ use Illuminate\Database\Seeder;
  * (addresses/phone/descriptions from public listings — Google-search-researched,
  * 2026-12-03; verify independently before relying on them for anything real).
  * FSSAI numbers are placeholder ("DEMO-FSSAI-00X"), not real licenses.
- * No photographs are used — see restaurant-cover.blade.php for the
- * illustration-style placeholder instead, to avoid using anyone's
- * copyrighted photos without a clear license.
+ * Cover photos are generic placeholder images (Lorem Picsum, backed by
+ * freely-licensed Unsplash photos, picked by a fixed per-restaurant seed
+ * so they stay stable across reseeds) — not real photos of these actual
+ * businesses, to avoid depicting a real place inaccurately.
  *
  * Run with: php artisan db:seed --class=PrabhadeviRestaurantsSeeder
  */
@@ -56,8 +57,9 @@ class PrabhadeviRestaurantsSeeder extends Seeder
             'phone' => '+91 22 2422 1012',
             'description' => 'Pure vegetarian eatery near Siddhivinayak Temple, known for its giant 1kg modak during Ganesh festival alongside Maharashtrian, South Indian and Punjabi fare.',
             'category' => 'Maharashtrian',
+            'cover_image' => 'covers/modakam.jpg',
         ], RestaurantStatus::Verified, 5);
-        $this->approveAllDocuments($modakam);
+        $this->approveAllDocuments($modakam, 'modakam');
 
         // Verified — long-running Chinese spot near Century Bazaar.
         $chinaValley = $this->upsertRestaurant('DEMO-FSSAI-002', [
@@ -67,8 +69,9 @@ class PrabhadeviRestaurantsSeeder extends Seeder
             'phone' => '+91 22 2422 1065',
             'description' => 'Long-running Chinese restaurant near Century Bazaar, serving classic Indo-Chinese staples.',
             'category' => 'Chinese',
+            'cover_image' => 'covers/china-valley.jpg',
         ], RestaurantStatus::Verified, 4);
-        $this->approveAllDocuments($chinaValley);
+        $this->approveAllDocuments($chinaValley, 'china-valley');
 
         // Pending review — pure-veg multicuisine next to Ravindra Natya Mandir.
         $utsav = $this->upsertRestaurant('DEMO-FSSAI-003', [
@@ -78,26 +81,48 @@ class PrabhadeviRestaurantsSeeder extends Seeder
             'phone' => '+91 22 2432 7788',
             'description' => 'Pure-veg multicuisine restaurant next to Ravindra Natya Mandir, serving thalis, biryani and fast food.',
             'category' => 'Multicuisine',
+            'cover_image' => 'covers/utsav.jpg',
         ], RestaurantStatus::PendingReview);
+        $utsavReports = $this->reportFilePaths('utsav');
         foreach (DocumentCategory::cases() as $i => $category) {
-            $this->upsertDocument($utsav, $category, $i < 5 ? DocumentStatus::Approved : DocumentStatus::Pending);
+            $this->upsertDocument(
+                $utsav,
+                $category,
+                $i < 5 ? DocumentStatus::Approved : DocumentStatus::Pending,
+                null,
+                null,
+                $utsavReports[$category->value] ?? null,
+            );
         }
 
-        // Pending review — coastal Malvani seafood, with one rejected document for demo variety.
+        // Pending review — coastal Malvani seafood, with one rejected document
+        // for demo variety, plus a spread of expiry dates (valid/expiring
+        // soon/expired) so the badge states are all visible in the showcase.
         $shashi = $this->upsertRestaurant('DEMO-FSSAI-004', [
             'owner_id' => $owners[3]->id,
             'name' => 'Shashi Coastal Treat',
             'address' => 'Shop No. 4, Bhavna Building, Veer Savarkar Marg, Prabhadevi, Mumbai, Maharashtra 400025',
             'description' => 'Coastal Malvani seafood restaurant on Veer Savarkar Marg.',
             'category' => 'Malvani',
+            'cover_image' => 'covers/shashi.jpg',
         ], RestaurantStatus::PendingReview);
+        $shashiReports = $this->reportFilePaths('shashi');
         foreach (DocumentCategory::cases() as $category) {
+            // Pest control stays on the generic placeholder — the rejection
+            // reason below is specifically that its photo is illegible.
             $isRejected = $category === DocumentCategory::PestControl;
             $this->upsertDocument(
                 $shashi,
                 $category,
                 $isRejected ? DocumentStatus::Rejected : DocumentStatus::Pending,
-                $isRejected ? 'Pest control certificate photo is illegible, please resubmit a clearer scan.' : null
+                $isRejected ? 'Pest control certificate photo is illegible, please resubmit a clearer scan.' : null,
+                match ($category) {
+                    DocumentCategory::StaffHealth => now()->addMonths(8)->toDateString(),
+                    DocumentCategory::WaterQuality => now()->addDays(12)->toDateString(),
+                    DocumentCategory::FireSafety => now()->subMonths(2)->toDateString(),
+                    default => null,
+                },
+                $isRejected ? null : ($shashiReports[$category->value] ?? null),
             );
         }
 
@@ -109,8 +134,9 @@ class PrabhadeviRestaurantsSeeder extends Seeder
             'phone' => '022 2422 0008',
             'description' => 'Popular budget-friendly chai and snacks cafe near Prabhadevi Temple.',
             'category' => 'Cafe',
+            'cover_image' => 'covers/chai-pe-charcha.jpg',
         ], RestaurantStatus::Verified, 4);
-        $this->approveAllDocuments($chaiPeCharcha);
+        $this->approveAllDocuments($chaiPeCharcha, 'chai-pe-charcha');
 
         // Draft — just registered, no documents yet.
         $this->upsertRestaurant('DEMO-FSSAI-006', [
@@ -119,6 +145,7 @@ class PrabhadeviRestaurantsSeeder extends Seeder
             'address' => '301, N C Kelkar Marg, Prabhadevi, Mumbai, Maharashtra 400028',
             'description' => 'South Indian restaurant serving classic Udupi-style dishes.',
             'category' => 'South Indian',
+            'cover_image' => 'covers/banana-leaf.jpg',
         ], RestaurantStatus::Draft);
     }
 
@@ -140,11 +167,11 @@ class PrabhadeviRestaurantsSeeder extends Seeder
         return $restaurant;
     }
 
-    private function upsertDocument(Restaurant $restaurant, DocumentCategory $category, DocumentStatus $status, ?string $notes = null): Document
+    private function upsertDocument(Restaurant $restaurant, DocumentCategory $category, DocumentStatus $status, ?string $notes = null, ?string $expiryDate = null, ?string $filePath = null): Document
     {
         $document = Document::updateOrCreate(
             ['restaurant_id' => $restaurant->id, 'category' => $category],
-            ['file_path' => 'documents/demo-sample.pdf']
+            ['file_path' => $filePath ?? 'documents/demo-sample.pdf', 'expiry_date' => $expiryDate]
         );
 
         $document->status = $status;
@@ -154,10 +181,28 @@ class PrabhadeviRestaurantsSeeder extends Seeder
         return $document;
     }
 
-    private function approveAllDocuments(Restaurant $restaurant): void
+    /**
+     * Categories with a generated realistic sample document, keyed by the
+     * category's enum value, pointing at storage/app/private/documents/reports.
+     * Premises Cleanliness, Kitchen Hygiene and Waste Disposal Proof are
+     * intentionally left out and keep using the generic placeholder.
+     */
+    private function reportFilePaths(string $slug): array
     {
+        return [
+            'food_authenticity' => "documents/reports/{$slug}-food_authenticity.pdf",
+            'pest_control' => "documents/reports/{$slug}-pest_control.pdf",
+            'staff_health' => "documents/reports/{$slug}-staff_health.pdf",
+            'water_quality' => "documents/reports/{$slug}-water_quality.pdf",
+            'fire_safety' => "documents/reports/{$slug}-fire_safety.pdf",
+        ];
+    }
+
+    private function approveAllDocuments(Restaurant $restaurant, ?string $reportSlug = null): void
+    {
+        $filePaths = $reportSlug ? $this->reportFilePaths($reportSlug) : [];
         foreach (DocumentCategory::cases() as $category) {
-            $this->upsertDocument($restaurant, $category, DocumentStatus::Approved);
+            $this->upsertDocument($restaurant, $category, DocumentStatus::Approved, null, null, $filePaths[$category->value] ?? null);
         }
     }
 }
