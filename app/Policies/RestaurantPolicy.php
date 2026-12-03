@@ -9,19 +9,29 @@ use Illuminate\Auth\Access\Response;
 class RestaurantPolicy
 {
     /**
-     * Determine whether the user can view any models (the officer queue).
+     * Determine whether the user can view any models (the full,
+     * all-statuses restaurant directory).
+     *
+     * Any authenticated role, 'public' included — this route sits behind
+     * 'auth' middleware already. The truly public, no-login route
+     * (restaurants.index) is a separate component and stays
+     * verified-only there, so an anonymous visitor never sees an
+     * unverified listing. Full profile detail for a non-verified,
+     * non-owned restaurant is still gated separately inside the
+     * directory's preview drawer.
      */
     public function viewAny(User $user): bool
     {
-        return $user->hasRole('officer');
+        return true;
     }
 
     /**
-     * Determine whether the user can view the model.
+     * Determine whether the user can view the model (same audience as
+     * viewAny — see above).
      */
     public function view(User $user, Restaurant $restaurant): bool
     {
-        return $user->id === $restaurant->owner_id || $user->hasRole('officer');
+        return true;
     }
 
     /**

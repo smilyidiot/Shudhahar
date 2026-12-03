@@ -6,12 +6,13 @@ use App\Enums\DocumentCategory;
 use App\Enums\DocumentStatus;
 use App\Enums\RestaurantStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['owner_id', 'name', 'address', 'lat', 'lng', 'fssai_license_no', 'category'])]
+#[Fillable(['owner_id', 'name', 'address', 'phone', 'description', 'lat', 'lng', 'fssai_license_no', 'category'])]
 class Restaurant extends Model
 {
     /** @use HasFactory<\Database\Factories\RestaurantFactory> */
@@ -44,6 +45,15 @@ class Restaurant extends Model
     public function documents(): HasMany
     {
         return $this->hasMany(Document::class);
+    }
+
+    /**
+     * @param  Builder<Restaurant>  $query
+     * @return Builder<Restaurant>
+     */
+    public function scopeVerified(Builder $query): Builder
+    {
+        return $query->where('status', RestaurantStatus::Verified);
     }
 
     /**
