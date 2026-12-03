@@ -16,11 +16,16 @@ class RegisterRestaurant extends Component
     use WithFileUploads;
 
     /**
-     * Fixed category list — matches the factory's test data for consistency.
+     * Fixed category list — covers every category already in use across
+     * the demo dataset, so editing an existing restaurant never has to
+     * drop its current category out of the picklist.
      *
      * @var list<string>
      */
-    public const CATEGORIES = ['North Indian', 'South Indian', 'Chinese', 'Bakery', 'Street Food'];
+    public const CATEGORIES = [
+        'North Indian', 'South Indian', 'Chinese', 'Bakery', 'Street Food',
+        'Maharashtrian', 'Malvani', 'Seafood', 'Cafe', 'Multicuisine',
+    ];
 
     public string $name = '';
 
@@ -43,6 +48,25 @@ class RegisterRestaurant extends Component
      */
     public array $uploads = [];
 
+    /**
+     * True while the restaurant-details card is showing its edit form
+     * instead of the read-only summary.
+     */
+    public bool $editingDetails = false;
+
+    /**
+     * What the right-hand panel is currently showing.
+     *
+     * @var 'preview'|'document'|null
+     */
+    public ?string $panel = null;
+
+    /**
+     * The document category (enum value) selected in the right panel,
+     * when $panel === 'document'.
+     */
+    public ?string $activeCategoryValue = null;
+
     public function mount(): void
     {
         $this->existing = Restaurant::with('documents')->where('owner_id', Auth::id())->first();
@@ -55,7 +79,7 @@ class RegisterRestaurant extends Component
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
             'address' => ['required', 'string', 'max:500'],
-            'fssai_license_no' => ['required', 'digits:14'],
+            'fssai_license_no' => ['required', 'string', 'max:20'],
             'category' => ['required', 'string', 'in:'.implode(',', self::CATEGORIES)],
         ]);
 
@@ -65,6 +89,69 @@ class RegisterRestaurant extends Component
         // come from arbitrary input) — refresh() pulls the DB column
         // default ('draft') back onto the in-memory model.
         $this->existing = Restaurant::create($validated)->refresh();
+    }
+
+    public function startEditing(): void
+    {
+        $this->authorize('update', $this->existing);
+
+        $this->name = $this->existing->name;
+        $this->address = $this->existing->address;
+        $this->fssai_license_no = $this->existing->fssai_license_no;
+        $this->category = $this->existing->category;
+        $this->editingDetails = true;
+    }
+
+    public function cancelEditing(): void
+    {
+        $this->editingDetails = false;
+        $this->resetErrorBag();
+    }
+
+    public function updateDetails(): void
+    {
+        $this->authorize('update', $this->existing);
+
+        $validated = $this->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'address' => ['required', 'string', 'max:500'],
+            'fssai_license_no' => ['required', 'string', 'max:20'],
+            'category' => ['required', 'string', 'in:'.implode(',', self::CATEGORIES)],
+        ]);
+
+        $this->existing->update($validated);
+        $this->existing = $this->existing->fresh('documents');
+        $this->editingDetails = false;
+    }
+
+    public function openPreview(): void
+    {
+        $this->panel = 'preview';
+        $this->activeCategoryValue = null;
+    }
+
+    public function openDocument(string $categoryValue): void
+    {
+        $this->panel = 'document';
+        $this->activeCategoryValue = $categoryValue;
+    }
+
+    public function closePanel(): void
+    {
+        $this->panel = null;
+        $this->activeCategoryValue = null;
+    }
+
+    public function getActiveCategoryProperty(): ?DocumentCategory
+    {
+        return $this->activeCategoryValue ? DocumentCategory::from($this->activeCategoryValue) : null;
+    }
+
+    public function getActiveDocumentProperty(): ?Document
+    {
+        return $this->activeCategoryValue
+            ? $this->existing?->documents->firstWhere('category', $this->activeCategoryValue)
+            : null;
     }
 
     /**
@@ -79,7 +166,7 @@ class RegisterRestaurant extends Component
         $category = DocumentCategory::from($categoryValue);
 
         $this->validate([
-            "uploads.{$categoryValue}" => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            "uploads.{$categoryValue}" => ['required', 'file', 'max:5120'],
         ]);
 
         $path = $this->uploads[$categoryValue]->store(

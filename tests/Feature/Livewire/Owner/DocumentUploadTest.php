@@ -69,6 +69,25 @@ class DocumentUploadTest extends TestCase
         $this->assertNull($document->notes);
     }
 
+    public function test_any_file_type_is_accepted_regardless_of_filename(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('owner');
+        Restaurant::factory()->create(['owner_id' => $owner->id, 'status' => RestaurantStatus::Draft]);
+
+        // Not a pdf/jpg/jpeg/png extension — file-type restriction was intentionally relaxed.
+        Livewire::actingAs($owner)
+            ->test(RegisterRestaurant::class)
+            ->set('uploads.cleanliness', UploadedFile::fake()->create('scan.docx', 50))
+            ->call('uploadDocument', 'cleanliness')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('documents', [
+            'category' => DocumentCategory::Cleanliness->value,
+            'status' => 'pending',
+        ]);
+    }
+
     public function test_a_non_owner_cannot_upload_to_someone_elses_restaurant(): void
     {
         $owner = User::factory()->create();

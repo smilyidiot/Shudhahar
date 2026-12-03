@@ -52,19 +52,30 @@ class RegisterRestaurantTest extends TestCase
         ]);
     }
 
-    public function test_registration_requires_a_valid_14_digit_fssai_license(): void
+    public function test_fssai_license_is_required_but_format_is_not_enforced(): void
     {
         $owner = User::factory()->create();
         $owner->assignRole('owner');
 
+        // Empty is still rejected.
         Livewire::actingAs($owner)
             ->test(RegisterRestaurant::class)
             ->set('name', 'Test Dhaba')
             ->set('address', '123 Marine Drive, Mumbai')
-            ->set('fssai_license_no', '123') // too short
+            ->set('fssai_license_no', '')
             ->set('category', 'North Indian')
             ->call('register')
             ->assertHasErrors(['fssai_license_no']);
+
+        // A short, non-numeric value is now accepted (format relaxed for initial testing).
+        Livewire::actingAs($owner)
+            ->test(RegisterRestaurant::class)
+            ->set('name', 'Test Dhaba')
+            ->set('address', '123 Marine Drive, Mumbai')
+            ->set('fssai_license_no', 'TEMP-123')
+            ->set('category', 'North Indian')
+            ->call('register')
+            ->assertHasNoErrors(['fssai_license_no']);
     }
 
     public function test_owner_sees_their_existing_restaurant_instead_of_the_form(): void
@@ -94,5 +105,56 @@ class RegisterRestaurantTest extends TestCase
             ->set('category', 'North Indian')
             ->call('register')
             ->assertForbidden();
+    }
+
+    public function test_owner_can_edit_their_restaurant_details(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('owner');
+        Restaurant::factory()->create(['owner_id' => $owner->id, 'name' => 'Old Name', 'category' => 'North Indian']);
+
+        Livewire::actingAs($owner)
+            ->test(RegisterRestaurant::class)
+            ->call('startEditing')
+            ->assertSet('name', 'Old Name')
+            ->set('name', 'New Name')
+            ->set('category', 'Cafe')
+            ->call('updateDetails')
+            ->assertSet('editingDetails', false)
+            ->assertSee('New Name');
+
+        $this->assertDatabaseHas('restaurants', [
+            'owner_id' => $owner->id,
+            'name' => 'New Name',
+            'category' => 'Cafe',
+        ]);
+    }
+
+    public function test_owner_can_open_the_public_profile_preview_panel_without_leaving_the_page(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('owner');
+        Restaurant::factory()->create(['owner_id' => $owner->id]);
+
+        Livewire::actingAs($owner)
+            ->test(RegisterRestaurant::class)
+            ->call('openPreview')
+            ->assertSet('panel', 'preview')
+            ->assertSee('Compliance Checklist');
+    }
+
+    public function test_owner_can_open_a_document_and_see_its_requirements(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('owner');
+        Restaurant::factory()->create(['owner_id' => $owner->id]);
+
+        Livewire::actingAs($owner)
+            ->test(RegisterRestaurant::class)
+            ->call('openDocument', 'fire_safety')
+            ->assertSet('panel', 'document')
+            ->assertSee('Fire Safety NOC')
+            ->assertSee('Why this matters')
+            ->assertSee('No-Objection Certificate issued by the local fire department');
     }
 }
