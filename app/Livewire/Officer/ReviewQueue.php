@@ -10,7 +10,10 @@ class ReviewQueue extends Component
 {
     public function mount(): void
     {
-        $this->authorize('viewAny', Restaurant::class);
+        // Deliberately not RestaurantPolicy::viewAny — that's open to any
+        // authenticated user for the general directory. This queue stays
+        // officer-only regardless (route middleware enforces this too).
+        abort_unless(auth()->user()->hasRole('officer'), 403);
     }
 
     public function render()

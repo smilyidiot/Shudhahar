@@ -1,26 +1,16 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+        <h2 class="font-serif font-semibold text-2xl text-stone-900 leading-tight">
             {{ __('Dashboard') }}
         </h2>
     </x-slot>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+    <div class="py-10">
+        <div class="px-4 sm:px-6 lg:px-8 xl:px-12">
             @if (auth()->user()->hasRole('owner'))
                 @livewire('owner.register-restaurant')
-            @elseif (auth()->user()->hasRole('officer'))
-                @livewire('officer.review-queue')
             @else
-                <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                    <div class="p-6 text-gray-900">
-                        @if (auth()->user()->hasRole('admin'))
-                            {{ __('Admin dashboard — jurisdiction and officer management coming soon.') }}
-                        @else
-                            {{ __('Welcome — restaurant search coming soon.') }}
-                        @endif
-                    </div>
-                </div>
+                @livewire('dashboard.overview')
             @endif
         </div>
     </div>

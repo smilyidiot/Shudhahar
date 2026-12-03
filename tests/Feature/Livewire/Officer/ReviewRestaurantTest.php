@@ -70,39 +70,19 @@ class ReviewRestaurantTest extends TestCase
         $this->assertSame('Photo is blurry, resubmit.', $document->notes);
     }
 
-    public function test_restaurant_can_only_be_verified_once_every_category_is_approved(): void
+    public function test_officer_can_mark_verified_without_every_category_approved(): void
     {
+        // Relaxed for initial build/testing: no longer requires all 8
+        // categories approved first, only a rating.
         $officer = User::factory()->create();
         $officer->assignRole('officer');
         $restaurant = Restaurant::factory()->create(['status' => RestaurantStatus::PendingReview]);
 
-        // Only approve one of the eight required categories.
         Document::factory()->create([
             'restaurant_id' => $restaurant->id,
             'category' => DocumentCategory::Cleanliness,
             'status' => 'approved',
         ]);
-
-        Livewire::actingAs($officer)
-            ->test(ReviewRestaurant::class, ['restaurant' => $restaurant])
-            ->set('rating', 5)
-            ->call('markVerified')
-            ->assertHasErrors(['verify']);
-
-        $this->assertSame(RestaurantStatus::PendingReview, $restaurant->fresh()->status);
-
-        // Approve the remaining categories, then it should succeed.
-        foreach (DocumentCategory::cases() as $category) {
-            if ($category === DocumentCategory::Cleanliness) {
-                continue;
-            }
-
-            Document::factory()->create([
-                'restaurant_id' => $restaurant->id,
-                'category' => $category,
-                'status' => 'approved',
-            ]);
-        }
 
         Livewire::actingAs($officer)
             ->test(ReviewRestaurant::class, ['restaurant' => $restaurant])
@@ -114,6 +94,20 @@ class ReviewRestaurantTest extends TestCase
         $this->assertSame(4, $restaurant->rating);
     }
 
+    public function test_marking_verified_still_requires_a_rating(): void
+    {
+        $officer = User::factory()->create();
+        $officer->assignRole('officer');
+        $restaurant = Restaurant::factory()->create(['status' => RestaurantStatus::PendingReview]);
+
+        Livewire::actingAs($officer)
+            ->test(ReviewRestaurant::class, ['restaurant' => $restaurant])
+            ->call('markVerified')
+            ->assertHasErrors(['rating']);
+
+        $this->assertSame(RestaurantStatus::PendingReview, $restaurant->fresh()->status);
+    }
+
     public function test_a_non_officer_cannot_review_a_restaurant(): void
     {
         $owner = User::factory()->create();
@@ -123,5 +117,39 @@ class ReviewRestaurantTest extends TestCase
         Livewire::actingAs($owner)
             ->test(ReviewRestaurant::class, ['restaurant' => $restaurant])
             ->assertForbidden();
+    }
+
+    public function test_the_full_page_view_defaults_to_the_first_submitted_document(): void
+    {
+        $officer = User::factory()->create();
+        $officer->assignRole('officer');
+        $restaurant = Restaurant::factory()->create(['status' => RestaurantStatus::PendingReview]);
+        Document::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'category' => DocumentCategory::Cleanliness,
+            'status' => 'pending',
+        ]);
+
+        Livewire::actingAs($officer)
+            ->test(ReviewRestaurant::class, ['restaurant' => $restaurant])
+            ->assertSet('panel', 'document')
+            ->assertSet('activeCategoryValue', 'cleanliness')
+            ->assertSee('Why this matters');
+    }
+
+    public function test_the_embedded_drawer_view_does_not_default_select_a_document(): void
+    {
+        $officer = User::factory()->create();
+        $officer->assignRole('officer');
+        $restaurant = Restaurant::factory()->create(['status' => RestaurantStatus::PendingReview]);
+        Document::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'category' => DocumentCategory::Cleanliness,
+            'status' => 'pending',
+        ]);
+
+        Livewire::actingAs($officer)
+            ->test(ReviewRestaurant::class, ['restaurant' => $restaurant, 'embedded' => true])
+            ->assertSet('panel', null);
     }
 }

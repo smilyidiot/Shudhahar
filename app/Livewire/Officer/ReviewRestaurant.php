@@ -2,19 +2,22 @@
 
 namespace App\Livewire\Officer;
 
+use App\Enums\DocumentCategory;
 use App\Enums\DocumentStatus;
 use App\Enums\RestaurantStatus;
 use App\Models\Document;
 use App\Models\Restaurant;
+use Livewire\Attributes\Layout;
 use Livewire\Component;
 
+#[Layout('layouts.app')]
 class ReviewRestaurant extends Component
 {
     public Restaurant $restaurant;
 
     /**
-     * Rejection notes, keyed by document category value, bound to each
-     * document row's textarea.
+     * Rejection notes, keyed by document category value, bound to the
+     * active document's textarea in the right-hand panel.
      *
      * @var array<string, string>
      */
@@ -22,11 +25,72 @@ class ReviewRestaurant extends Component
 
     public ?int $rating = null;
 
-    public function mount(Restaurant $restaurant): void
+    /**
+     * True when rendered inside the restaurant directory's preview
+     * drawer rather than as its own full page — keeps the original
+     * compact, single-column layout there instead of the full-page
+     * two-column one (that drawer has no room for a second panel).
+     */
+    public bool $embedded = false;
+
+    /**
+     * What the right-hand panel is currently showing (full-page mode only).
+     *
+     * @var 'preview'|'document'|null
+     */
+    public ?string $panel = null;
+
+    /**
+     * The document category (enum value) selected in the right panel,
+     * when $panel === 'document'.
+     */
+    public ?string $activeCategoryValue = null;
+
+    public function mount(Restaurant $restaurant, bool $embedded = false): void
     {
-        $this->authorize('view', $restaurant);
+        // 'review' not 'view' — stays officer-only even though RestaurantPolicy::view
+        // is now open to any authenticated user for the general directory.
+        $this->authorize('review', $restaurant);
 
         $this->restaurant = $restaurant->load('documents');
+        $this->embedded = $embedded;
+
+        // Default to the first submitted document so the review page
+        // never opens on an empty "select a document" state.
+        if (! $embedded && $this->restaurant->documents->isNotEmpty()) {
+            $this->panel = 'document';
+            $this->activeCategoryValue = $this->restaurant->documents->first()->category->value;
+        }
+    }
+
+    public function openPreview(): void
+    {
+        $this->panel = 'preview';
+        $this->activeCategoryValue = null;
+    }
+
+    public function openDocument(string $categoryValue): void
+    {
+        $this->panel = 'document';
+        $this->activeCategoryValue = $categoryValue;
+    }
+
+    public function closePanel(): void
+    {
+        $this->panel = null;
+        $this->activeCategoryValue = null;
+    }
+
+    public function getActiveCategoryProperty(): ?DocumentCategory
+    {
+        return $this->activeCategoryValue ? DocumentCategory::from($this->activeCategoryValue) : null;
+    }
+
+    public function getActiveDocumentProperty(): ?Document
+    {
+        return $this->activeCategoryValue
+            ? $this->restaurant->documents->firstWhere('category', $this->activeCategoryValue)
+            : null;
     }
 
     public function approve(int $documentId): void
@@ -65,12 +129,8 @@ class ReviewRestaurant extends Component
     {
         $this->authorize('review', $this->restaurant);
 
-        if (! $this->restaurant->allDocumentsApproved()) {
-            $this->addError('verify', 'All document categories must be approved first.');
-
-            return;
-        }
-
+        // Relaxed for initial build/testing: no longer requires every
+        // document category to be approved first (tracked for later).
         $this->validate(['rating' => ['required', 'integer', 'between:1,5']]);
 
         $this->restaurant->status = RestaurantStatus::Verified;
