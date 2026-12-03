@@ -15,7 +15,7 @@
     @endunless
 
     <div @class(['bg-white shadow-card ring-1 ring-stone-900/5 rounded-2xl overflow-hidden', 'mt-4' => ! $embedded])>
-        <x-restaurant-cover :category="$restaurant->category" height="h-32" />
+        <x-restaurant-cover :category="$restaurant->category" :image="$restaurant->cover_image_url" height="h-32" />
         <div class="p-8">
         <div class="flex items-start justify-between gap-3">
             <div>

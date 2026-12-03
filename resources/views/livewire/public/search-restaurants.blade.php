@@ -25,7 +25,7 @@
             @foreach ($restaurants as $restaurant)
                 <a href="{{ route('restaurants.show', $restaurant) }}" wire:navigate
                    class="block bg-white shadow-card ring-1 ring-stone-900/5 rounded-2xl overflow-hidden hover:-translate-y-0.5 hover:shadow-lg transition-all duration-200">
-                    <x-restaurant-cover :category="$restaurant->category" height="h-28" />
+                    <x-restaurant-cover :category="$restaurant->category" :image="$restaurant->cover_image_url" height="h-28" />
                     <div class="p-6">
                     <div class="flex items-start justify-between gap-2">
                         <h3 class="font-serif text-lg font-semibold text-stone-900">{{ $restaurant->name }}</h3>

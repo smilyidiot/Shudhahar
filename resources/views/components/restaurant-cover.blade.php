@@ -1,4 +1,4 @@
-@props(['category' => '', 'height' => 'h-28'])
+@props(['category' => '', 'height' => 'h-28', 'image' => null])
 
 @php
     $icon = match (true) {
@@ -15,6 +15,9 @@
 @endphp
 
 <div {{ $attributes->merge(['class' => "relative $height w-full overflow-hidden rounded-t-2xl bg-stone-100"]) }}>
+    @if ($image)
+        <img src="{{ $image }}" alt="{{ $category }}" class="absolute inset-0 w-full h-full object-cover" loading="lazy">
+    @else
     <svg class="absolute inset-0 w-full h-full" preserveAspectRatio="xMidYMid slice" viewBox="0 0 400 140" xmlns="http://www.w3.org/2000/svg">
         <defs>
             <pattern id="cover-dots-{{ $icon }}" width="28" height="28" patternUnits="userSpaceOnUse">
@@ -87,4 +90,5 @@
                 </g>
         @endswitch
     </svg>
+    @endif
 </div>

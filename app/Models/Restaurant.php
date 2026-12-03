@@ -11,8 +11,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
-#[Fillable(['owner_id', 'name', 'address', 'phone', 'description', 'lat', 'lng', 'fssai_license_no', 'category'])]
+#[Fillable(['owner_id', 'name', 'address', 'phone', 'description', 'lat', 'lng', 'fssai_license_no', 'category', 'cover_image'])]
 class Restaurant extends Model
 {
     /** @use HasFactory<\Database\Factories\RestaurantFactory> */
@@ -54,6 +55,16 @@ class Restaurant extends Model
     public function scopeVerified(Builder $query): Builder
     {
         return $query->where('status', RestaurantStatus::Verified);
+    }
+
+    /**
+     * Public URL for the uploaded cover photo, or null when the
+     * restaurant doesn't have one yet — views fall back to the
+     * generated category illustration in that case.
+     */
+    public function getCoverImageUrlAttribute(): ?string
+    {
+        return $this->cover_image ? Storage::disk('public')->url($this->cover_image) : null;
     }
 
     /**
