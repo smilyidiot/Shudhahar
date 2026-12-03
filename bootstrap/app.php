@@ -20,6 +20,13 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
         ]);
+
+        // Behind Render's (or any PaaS) load balancer, the app only ever
+        // sees plain HTTP internally — trusting the proxy's forwarded
+        // headers is what lets Laravel know the real request was HTTPS,
+        // so it generates https:// URLs for assets, redirects, etc.
+        // The load balancer's IP isn't published/fixed, so trust all.
+        $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
