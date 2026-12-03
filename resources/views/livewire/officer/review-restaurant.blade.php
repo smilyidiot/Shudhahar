@@ -28,35 +28,91 @@
                 <h3 class="font-serif text-xl font-semibold">{{ __('Documents') }}</h3>
 
                 @forelse ($restaurant->documents as $document)
+                    @php
+                        $isOpen = $activeCategoryValue === $document->category->value;
+                        $fileExists = \Illuminate\Support\Facades\Storage::disk('local')->exists($document->file_path);
+                        $fileExt = strtolower(pathinfo($document->file_path, PATHINFO_EXTENSION));
+                    @endphp
                     <div class="border-t border-stone-100 pt-5 first:border-t-0 first:pt-0">
-                        <div class="flex items-center justify-between">
+                        <button type="button"
+                                wire:click="{{ $isOpen ? 'closePanel' : "openDocument('{$document->category->value}')" }}"
+                                class="w-full flex items-center justify-between gap-3 text-left">
                             <span class="text-sm font-medium text-stone-800">{{ $document->category->label() }}</span>
-                            <span @class([
-                                'inline-block px-2.5 py-1 text-xs font-medium rounded-full',
-                                'bg-amber-50 text-amber-700' => $document->status->value === 'pending',
-                                'bg-emerald-50 text-emerald-700' => $document->status->value === 'approved',
-                                'bg-rose-50 text-rose-700' => $document->status->value === 'rejected',
-                            ])>
-                                {{ ucfirst($document->status->value) }}
-                            </span>
-                        </div>
-
-                        <p class="text-sm text-stone-500 mt-1 truncate">{{ basename($document->file_path) }}</p>
-
-                        @if ($document->status->value === 'pending')
-                            <div class="mt-3 space-y-2.5">
-                                <textarea wire:model="notes.{{ $document->category->value }}"
-                                          class="border-stone-300 bg-stone-50/50 focus:bg-white focus:border-accent-400 focus:ring-accent-400 rounded-lg shadow-sm block w-full text-sm transition-colors duration-200"
-                                          rows="2" placeholder="{{ __('Reason (required if rejecting)') }}"></textarea>
-                                <x-input-error :messages="$errors->get('notes.'.$document->category->value)" />
-
-                                <div class="flex gap-2">
-                                    <x-primary-button wire:click="approve({{ $document->id }})">{{ __('Approve') }}</x-primary-button>
-                                    <x-danger-button wire:click="reject({{ $document->id }})">{{ __('Reject') }}</x-danger-button>
-                                </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <span @class([
+                                    'inline-block px-2.5 py-1 text-xs font-medium rounded-full',
+                                    'bg-amber-50 text-amber-700' => $document->status->value === 'pending',
+                                    'bg-emerald-50 text-emerald-700' => $document->status->value === 'approved',
+                                    'bg-rose-50 text-rose-700' => $document->status->value === 'rejected',
+                                ])>
+                                    {{ ucfirst($document->status->value) }}
+                                </span>
+                                <svg @class(['w-4 h-4 text-stone-400 transition-transform duration-150', 'rotate-180' => $isOpen]) fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                </svg>
                             </div>
-                        @elseif ($document->status->value === 'rejected' && $document->notes)
-                            <p class="text-sm text-rose-700 mt-1.5">{{ __('Reason') }}: {{ $document->notes }}</p>
+                        </button>
+
+                        @if ($isOpen)
+                            <div class="mt-3 space-y-3">
+                                @if ($document->expiry_status)
+                                    <span @class([
+                                        'inline-block px-2.5 py-1 text-xs font-medium rounded-full',
+                                        'bg-emerald-50 text-emerald-700' => $document->expiry_status === 'valid',
+                                        'bg-amber-50 text-amber-700' => $document->expiry_status === 'expiring_soon',
+                                        'bg-rose-50 text-rose-700' => $document->expiry_status === 'expired',
+                                    ])>
+                                        @if ($document->expiry_status === 'expired')
+                                            {{ __('Expired') }} {{ $document->expiry_date->format('d M Y') }}
+                                        @elseif ($document->expiry_status === 'expiring_soon')
+                                            {{ __('Expiring') }} {{ $document->expiry_date->format('d M Y') }}
+                                        @else
+                                            {{ __('Valid until') }} {{ $document->expiry_date->format('d M Y') }}
+                                        @endif
+                                    </span>
+                                @endif
+
+                                @if ($fileExists)
+                                    @if (in_array($fileExt, ['jpg', 'jpeg', 'png', 'webp', 'gif']))
+                                        <img src="{{ route('documents.file', $document) }}" alt="{{ $document->category->label() }}" class="w-full rounded-lg ring-1 ring-stone-900/5">
+                                    @elseif ($fileExt === 'pdf')
+                                        {{-- Chrome's PDF viewer can render blank the first time an iframe
+                                             appears inside this scrollable drawer. A tiny resize nudge forces
+                                             it to repaint, but the plugin's own init time varies, so retry the
+                                             nudge a few times rather than once. --}}
+                                        <iframe src="{{ route('documents.file', $document) }}" class="w-full h-80 rounded-lg ring-1 ring-stone-900/5" title="{{ $document->category->label() }}"
+                                                x-data x-init="$el.addEventListener('load', () => {
+                                                    const nudge = () => {
+                                                        const h = $el.offsetHeight;
+                                                        $el.style.height = (h - 1) + 'px';
+                                                        requestAnimationFrame(() => { $el.style.height = h + 'px' });
+                                                    };
+                                                    [300, 700, 1200, 2000].forEach(delay => setTimeout(nudge, delay));
+                                                })"></iframe>
+                                    @else
+                                        <a href="{{ route('documents.file', $document) }}" target="_blank" rel="noopener"
+                                           class="inline-flex items-center gap-1.5 text-sm font-medium text-accent-700 hover:text-accent-900 transition-colors duration-150">
+                                            {{ __('Open file') }}
+                                        </a>
+                                    @endif
+                                @else
+                                    <p class="text-sm text-stone-400 italic">{{ __('No file on record for this demo document.') }}</p>
+                                @endif
+
+                                @if ($document->status->value === 'pending')
+                                    <textarea wire:model="notes.{{ $document->category->value }}"
+                                              class="border-stone-300 bg-stone-50/50 focus:bg-white focus:border-accent-400 focus:ring-accent-400 rounded-lg shadow-sm block w-full text-sm transition-colors duration-200"
+                                              rows="2" placeholder="{{ __('Reason (required if rejecting)') }}"></textarea>
+                                    <x-input-error :messages="$errors->get('notes.'.$document->category->value)" />
+
+                                    <div class="flex gap-2">
+                                        <x-primary-button wire:click="approve({{ $document->id }})">{{ __('Approve') }}</x-primary-button>
+                                        <x-danger-button wire:click="reject({{ $document->id }})">{{ __('Reject') }}</x-danger-button>
+                                    </div>
+                                @elseif ($document->status->value === 'rejected' && $document->notes)
+                                    <p class="text-sm text-rose-700">{{ __('Reason') }}: {{ $document->notes }}</p>
+                                @endif
+                            </div>
                         @endif
                     </div>
                 @empty
@@ -218,6 +274,22 @@
                             ])>
                                 {{ ucfirst($this->activeDocument->status->value) }}
                             </span>
+                            @if ($this->activeDocument->expiry_status)
+                                <span @class([
+                                    'ml-1.5 inline-block px-2.5 py-1 text-xs font-medium rounded-full',
+                                    'bg-emerald-50 text-emerald-700' => $this->activeDocument->expiry_status === 'valid',
+                                    'bg-amber-50 text-amber-700' => $this->activeDocument->expiry_status === 'expiring_soon',
+                                    'bg-rose-50 text-rose-700' => $this->activeDocument->expiry_status === 'expired',
+                                ])>
+                                    @if ($this->activeDocument->expiry_status === 'expired')
+                                        {{ __('Expired') }} {{ $this->activeDocument->expiry_date->format('d M Y') }}
+                                    @elseif ($this->activeDocument->expiry_status === 'expiring_soon')
+                                        {{ __('Expiring') }} {{ $this->activeDocument->expiry_date->format('d M Y') }}
+                                    @else
+                                        {{ __('Valid until') }} {{ $this->activeDocument->expiry_date->format('d M Y') }}
+                                    @endif
+                                </span>
+                            @endif
 
                             <div>
                                 <h4 class="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-1.5">{{ __('Why this matters') }}</h4>
@@ -234,6 +306,10 @@
                                         </li>
                                     @endforeach
                                 </ul>
+                                <a href="{{ $guidance['source']['url'] }}" target="_blank" rel="noopener"
+                                   class="mt-2 inline-block text-xs text-stone-400 hover:text-stone-600 underline underline-offset-2 transition-colors duration-150">
+                                    {{ __('Source') }}: {{ $guidance['source']['label'] }}
+                                </a>
                             </div>
 
                             <div class="border-t border-stone-100 pt-4 space-y-3">
