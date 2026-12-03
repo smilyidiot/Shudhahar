@@ -8,7 +8,7 @@ use Illuminate\Validation\Rules;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
 
-new #[Layout('layouts.guest')] class extends Component
+new #[Layout('layouts.guest-split')] class extends Component
 {
     public string $name = '';
     public string $email = '';
@@ -46,6 +46,9 @@ new #[Layout('layouts.guest')] class extends Component
 }; ?>
 
 <div>
+    <h1 class="font-serif text-2xl font-semibold text-stone-900 mb-1">{{ __('Create your account') }}</h1>
+    <p class="text-sm text-stone-500 mb-6">{{ __('Join as a restaurant owner or a public member.') }}</p>
+
     <form wire:submit="register">
         <!-- Name -->
         <div>
@@ -85,17 +88,17 @@ new #[Layout('layouts.guest')] class extends Component
         </div>
 
         <!-- Account Type -->
-        <div class="mt-4">
+        <div class="mt-5">
             <x-input-label :value="__('I am registering as a')" />
 
-            <div class="mt-2 flex gap-6">
-                <label class="flex items-center gap-2">
-                    <input type="radio" wire:model="role" value="owner" name="role" class="text-indigo-600 focus:ring-indigo-500">
-                    <span class="text-sm text-gray-600">{{ __('Restaurant Owner') }}</span>
+            <div class="mt-2 grid grid-cols-2 gap-3">
+                <label class="relative flex items-center justify-center gap-2 rounded-lg border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-600 cursor-pointer transition-colors duration-150 has-[:checked]:border-accent-400 has-[:checked]:bg-accent-50 has-[:checked]:text-accent-800">
+                    <input type="radio" wire:model="role" value="owner" name="role" class="sr-only">
+                    {{ __('Restaurant Owner') }}
                 </label>
-                <label class="flex items-center gap-2">
-                    <input type="radio" wire:model="role" value="public" name="role" class="text-indigo-600 focus:ring-indigo-500">
-                    <span class="text-sm text-gray-600">{{ __('Public User') }}</span>
+                <label class="relative flex items-center justify-center gap-2 rounded-lg border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-600 cursor-pointer transition-colors duration-150 has-[:checked]:border-accent-400 has-[:checked]:bg-accent-50 has-[:checked]:text-accent-800">
+                    <input type="radio" wire:model="role" value="public" name="role" class="sr-only">
+                    {{ __('Public User') }}
                 </label>
             </div>
 
@@ -103,7 +106,7 @@ new #[Layout('layouts.guest')] class extends Component
         </div>
 
         <div class="flex items-center justify-end mt-4">
-            <a class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500" href="{{ route('login') }}" wire:navigate>
+            <a class="underline text-sm text-stone-600 hover:text-stone-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-accent-500" href="{{ route('login') }}" wire:navigate>
                 {{ __('Already registered?') }}
             </a>
 
