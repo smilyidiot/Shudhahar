@@ -85,6 +85,20 @@
 
                 <div class="bg-white overflow-hidden shadow-card ring-1 ring-stone-900/5 rounded-2xl">
                     <div class="p-8 text-stone-900">
+                        <h3 class="font-serif text-xl font-semibold mb-2">{{ __('Daily Hygiene Log') }}</h3>
+                        <p class="text-sm text-stone-500 mb-4">{{ __('Log today\'s cleaning checklist with photo evidence — shown publicly on your restaurant profile.') }}</p>
+                        <a href="{{ route('restaurant.activity-log') }}" wire:navigate
+                           class="inline-flex items-center gap-1.5 text-sm font-medium text-accent-700 hover:text-accent-900 transition-colors duration-150">
+                            {{ __('Open Daily Log') }}
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="bg-white overflow-hidden shadow-card ring-1 ring-stone-900/5 rounded-2xl">
+                    <div class="p-8 text-stone-900">
                         <h3 class="font-serif text-xl font-semibold mb-2">{{ __('QR Code') }}</h3>
                         <p class="text-sm text-stone-500 mb-4">{{ __('Print this and display it at your premises — scanning it opens your public profile with no login needed.') }}</p>
                         <button type="button" wire:click="downloadQr"
@@ -166,8 +180,6 @@
                 @elseif ($panel === 'document' && $this->activeCategory)
                     @php
                         $guidance = $this->activeCategory->guidance();
-                        $fileExists = $this->activeDocument && \Illuminate\Support\Facades\Storage::disk('local')->exists($this->activeDocument->file_path);
-                        $fileExt = $this->activeDocument ? strtolower(pathinfo($this->activeDocument->file_path, PATHINFO_EXTENSION)) : null;
                     @endphp
                     <div class="bg-white shadow-card ring-1 ring-stone-900/5 rounded-2xl p-6 space-y-5 max-h-[85vh] overflow-y-auto">
                         <div class="flex items-start justify-between gap-3">
@@ -237,27 +249,22 @@
                         </div>
 
                         <div class="border-t border-stone-100 pt-4 space-y-3">
-                            @if ($this->activeDocument)
-                                <h4 class="text-xs font-semibold uppercase tracking-wide text-stone-500">{{ __('Uploaded File') }}</h4>
-                                @if ($fileExists)
-                                    @if (in_array($fileExt, ['jpg', 'jpeg', 'png', 'webp', 'gif']))
-                                        <img src="{{ route('documents.file', $this->activeDocument) }}" alt="{{ $this->activeCategory->label() }}" class="w-full rounded-lg ring-1 ring-stone-900/5">
-                                    @elseif ($fileExt === 'pdf')
-                                        <iframe src="{{ route('documents.file', $this->activeDocument) }}" class="w-full h-80 rounded-lg ring-1 ring-stone-900/5" title="{{ $this->activeCategory->label() }}"></iframe>
-                                    @else
-                                        <a href="{{ route('documents.file', $this->activeDocument) }}" target="_blank" rel="noopener"
-                                           class="inline-flex items-center gap-1.5 text-sm font-medium text-accent-700 hover:text-accent-900 transition-colors duration-150">
-                                            {{ __('Open file') }}
-                                        </a>
-                                    @endif
-                                @else
-                                    <p class="text-sm text-stone-400 italic">{{ __('No file on record for this demo document.') }}</p>
-                                @endif
-                            @endif
+                            <h4 class="text-xs font-semibold uppercase tracking-wide text-stone-500">{{ __('Photos') }}</h4>
+                            <x-document-photo-gallery :photos="$this->activeDocument?->photos ?? collect()" />
 
                             <div class="flex flex-col gap-3 pt-1">
-                                <input type="file" wire:model="uploads.{{ $activeCategoryValue }}"
+                                <input type="file" wire:model="uploads.{{ $activeCategoryValue }}" multiple accept="image/*"
                                        class="min-w-0 max-w-full text-sm text-stone-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-stone-100 file:text-stone-700 hover:file:bg-stone-200 file:transition-colors">
+                                <x-input-error :messages="$errors->get('uploads.'.$activeCategoryValue)" />
+                                <x-input-error :messages="$errors->get('uploads.'.$activeCategoryValue.'.*')" />
+
+                                <div>
+                                    <x-input-label for="caption-{{ $activeCategoryValue }}" :value="__('Description (optional)')" />
+                                    <x-text-input wire:model="captions.{{ $activeCategoryValue }}" id="caption-{{ $activeCategoryValue }}"
+                                                  type="text" class="block mt-1.5 w-full text-sm"
+                                                  placeholder="{{ __('e.g. staff member name, lab/agency, or what the photos show') }}" />
+                                    <x-input-error :messages="$errors->get('captions.'.$activeCategoryValue)" class="mt-1" />
+                                </div>
 
                                 <div>
                                     <x-input-label for="expiry-date-{{ $activeCategoryValue }}" :value="__('Expiry Date (optional)')" />
@@ -267,9 +274,8 @@
                                 </div>
 
                                 <x-secondary-button wire:click="uploadDocument('{{ $activeCategoryValue }}')" wire:loading.attr="disabled" class="self-start">
-                                    {{ $this->activeDocument ? __('Re-upload') : __('Upload') }}
+                                    {{ __('Add Photos') }}
                                 </x-secondary-button>
-                                <x-input-error :messages="$errors->get('uploads.'.$activeCategoryValue)" />
                             </div>
                         </div>
                     </div>

@@ -1,9 +1,11 @@
 <?php
 
-use App\Http\Controllers\DocumentFileController;
+use App\Http\Controllers\DocumentPhotoFileController;
+use App\Http\Controllers\HygieneActivityPhotoController;
 use App\Http\Controllers\RestaurantQrCodeController;
 use App\Livewire\Officer\ReviewQueue;
 use App\Livewire\Officer\ReviewRestaurant;
+use App\Livewire\Owner\DailyActivityLog;
 use App\Livewire\Owner\RegisterRestaurant;
 use App\Livewire\Public\RestaurantProfile;
 use App\Livewire\Public\SearchRestaurants;
@@ -20,6 +22,8 @@ Route::get('/', function () {
 Route::get('restaurants', SearchRestaurants::class)->name('restaurants.index');
 Route::get('restaurants/{restaurant:public_token}', RestaurantProfile::class)->name('restaurants.show');
 Route::get('restaurants/{restaurant:public_token}/qr-code', RestaurantQrCodeController::class)->name('restaurants.qr-code');
+Route::get('hygiene-photos/{hygieneActivityPhoto}', HygieneActivityPhotoController::class)->name('hygiene-photos.show');
+Route::get('document-photos/{documentPhoto}', DocumentPhotoFileController::class)->name('document-photos.show');
 
 Route::view('dashboard', 'dashboard')
     ->middleware(['auth', 'verified'])
@@ -35,9 +39,9 @@ Route::get('restaurant/register', RegisterRestaurant::class)
     ->middleware(['auth', 'verified', 'role:owner'])
     ->name('restaurant.register');
 
-Route::get('documents/{document}/file', DocumentFileController::class)
-    ->middleware(['auth', 'verified'])
-    ->name('documents.file');
+Route::get('restaurant/activity-log', DailyActivityLog::class)
+    ->middleware(['auth', 'verified', 'role:owner'])
+    ->name('restaurant.activity-log');
 
 Route::get('officer/queue', ReviewQueue::class)
     ->middleware(['auth', 'verified', 'role:officer'])

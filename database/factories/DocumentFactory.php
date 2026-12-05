@@ -23,7 +23,6 @@ class DocumentFactory extends Factory
         return [
             'restaurant_id' => Restaurant::factory(),
             'category' => fake()->randomElement(DocumentCategory::cases()),
-            'file_path' => 'documents/sample.pdf',
             'status' => DocumentStatus::Pending,
         ];
     }

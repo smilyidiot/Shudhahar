@@ -8,8 +8,9 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['restaurant_id', 'category', 'file_path', 'expiry_date'])]
+#[Fillable(['restaurant_id', 'category', 'expiry_date'])]
 class Document extends Model
 {
     /** @use HasFactory<\Database\Factories\DocumentFactory> */
@@ -32,6 +33,11 @@ class Document extends Model
     public function restaurant(): BelongsTo
     {
         return $this->belongsTo(Restaurant::class);
+    }
+
+    public function photos(): HasMany
+    {
+        return $this->hasMany(DocumentPhoto::class);
     }
 
     /**

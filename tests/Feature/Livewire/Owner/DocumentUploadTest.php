@@ -6,8 +6,10 @@ use App\Enums\DocumentCategory;
 use App\Enums\RestaurantStatus;
 use App\Livewire\Owner\RegisterRestaurant;
 use App\Models\Document;
+use App\Models\DocumentPhoto;
 use App\Models\Restaurant;
 use App\Models\User;
+use App\Support\JpegExifWriter;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -27,6 +29,25 @@ class DocumentUploadTest extends TestCase
         Storage::fake('local');
     }
 
+    /**
+     * Builds a fake uploaded JPEG and, when requested, stamps it with a real
+     * EXIF GPS + DateTimeOriginal payload via JpegExifWriter — the same
+     * writer used to seed demo data and the hygiene-photo tests — so the
+     * photo genuinely carries the metadata PhotoHasGpsAndTimestamp reads.
+     */
+    private function fakePhoto(bool $withExif): UploadedFile
+    {
+        $photo = UploadedFile::fake()->image('cert.jpg', 200, 200);
+
+        if ($withExif) {
+            $bytes = file_get_contents($photo->getRealPath());
+            $withExifBytes = JpegExifWriter::embed($bytes, now(), 18.9548, 72.8324);
+            file_put_contents($photo->getRealPath(), $withExifBytes);
+        }
+
+        return $photo;
+    }
+
     public function test_owner_can_upload_a_document_and_restaurant_moves_to_pending_review(): void
     {
         $owner = User::factory()->create();
@@ -35,7 +56,7 @@ class DocumentUploadTest extends TestCase
 
         Livewire::actingAs($owner)
             ->test(RegisterRestaurant::class)
-            ->set('uploads.cleanliness', UploadedFile::fake()->create('cleanliness.pdf', 100))
+            ->set('uploads.cleanliness', [$this->fakePhoto(withExif: true)])
             ->call('uploadDocument', 'cleanliness');
 
         $this->assertDatabaseHas('documents', [
@@ -45,6 +66,45 @@ class DocumentUploadTest extends TestCase
         ]);
 
         $this->assertSame(RestaurantStatus::PendingReview, $restaurant->fresh()->status);
+    }
+
+    public function test_owner_can_upload_multiple_photos_with_a_shared_caption_in_one_batch(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('owner');
+        Restaurant::factory()->create(['owner_id' => $owner->id, 'status' => RestaurantStatus::Draft]);
+
+        Livewire::actingAs($owner)
+            ->test(RegisterRestaurant::class)
+            ->set('uploads.kitchen_hygiene', [$this->fakePhoto(withExif: true), $this->fakePhoto(withExif: true)])
+            ->set('captions.kitchen_hygiene', 'Kitchen surfaces cleaned and sanitized')
+            ->call('uploadDocument', 'kitchen_hygiene')
+            ->assertHasNoErrors();
+
+        $document = Document::where('category', DocumentCategory::KitchenHygiene)->firstOrFail();
+        $this->assertSame(2, $document->photos()->count());
+        $this->assertTrue($document->photos->every(
+            fn (DocumentPhoto $photo) => $photo->caption === 'Kitchen surfaces cleaned and sanitized'
+                && $photo->latitude !== null
+                && $photo->taken_at !== null
+        ));
+    }
+
+    public function test_uploading_more_photos_adds_to_the_existing_gallery_rather_than_replacing_it(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('owner');
+        Restaurant::factory()->create(['owner_id' => $owner->id, 'status' => RestaurantStatus::Draft]);
+
+        $component = Livewire::actingAs($owner)->test(RegisterRestaurant::class);
+
+        $component->set('uploads.cleanliness', [$this->fakePhoto(withExif: true)])
+            ->call('uploadDocument', 'cleanliness');
+        $component->set('uploads.cleanliness', [$this->fakePhoto(withExif: true)])
+            ->call('uploadDocument', 'cleanliness');
+
+        $document = Document::where('category', DocumentCategory::Cleanliness)->firstOrFail();
+        $this->assertSame(2, $document->photos()->count());
     }
 
     public function test_reuploading_a_rejected_document_resets_it_to_pending(): void
@@ -61,7 +121,7 @@ class DocumentUploadTest extends TestCase
 
         Livewire::actingAs($owner)
             ->test(RegisterRestaurant::class)
-            ->set('uploads.cleanliness', UploadedFile::fake()->create('cleanliness-v2.pdf', 100))
+            ->set('uploads.cleanliness', [$this->fakePhoto(withExif: true)])
             ->call('uploadDocument', 'cleanliness');
 
         $document->refresh();
@@ -69,22 +129,37 @@ class DocumentUploadTest extends TestCase
         $this->assertNull($document->notes);
     }
 
-    public function test_any_file_type_is_accepted_regardless_of_filename(): void
+    public function test_a_non_image_file_is_rejected(): void
     {
         $owner = User::factory()->create();
         $owner->assignRole('owner');
         Restaurant::factory()->create(['owner_id' => $owner->id, 'status' => RestaurantStatus::Draft]);
 
-        // Not a pdf/jpg/jpeg/png extension — file-type restriction was intentionally relaxed.
         Livewire::actingAs($owner)
             ->test(RegisterRestaurant::class)
-            ->set('uploads.cleanliness', UploadedFile::fake()->create('scan.docx', 50))
+            ->set('uploads.cleanliness', [UploadedFile::fake()->create('scan.pdf', 100)])
             ->call('uploadDocument', 'cleanliness')
-            ->assertHasNoErrors();
+            ->assertHasErrors(['uploads.cleanliness.0']);
 
-        $this->assertDatabaseHas('documents', [
+        $this->assertDatabaseMissing('documents', [
             'category' => DocumentCategory::Cleanliness->value,
-            'status' => 'pending',
+        ]);
+    }
+
+    public function test_an_image_without_gps_or_timestamp_is_rejected(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('owner');
+        Restaurant::factory()->create(['owner_id' => $owner->id, 'status' => RestaurantStatus::Draft]);
+
+        Livewire::actingAs($owner)
+            ->test(RegisterRestaurant::class)
+            ->set('uploads.cleanliness', [$this->fakePhoto(withExif: false)])
+            ->call('uploadDocument', 'cleanliness')
+            ->assertHasErrors(['uploads.cleanliness.0']);
+
+        $this->assertDatabaseMissing('documents', [
+            'category' => DocumentCategory::Cleanliness->value,
         ]);
     }
 
@@ -96,7 +171,7 @@ class DocumentUploadTest extends TestCase
 
         Livewire::actingAs($owner)
             ->test(RegisterRestaurant::class)
-            ->set('uploads.staff_health', UploadedFile::fake()->create('medical-cert.pdf', 100))
+            ->set('uploads.staff_health', [$this->fakePhoto(withExif: true)])
             ->set('expiryDates.staff_health', '2027-06-15')
             ->call('uploadDocument', 'staff_health')
             ->assertHasNoErrors();
@@ -113,7 +188,7 @@ class DocumentUploadTest extends TestCase
 
         Livewire::actingAs($owner)
             ->test(RegisterRestaurant::class)
-            ->set('uploads.cleanliness', UploadedFile::fake()->create('cleanliness.pdf', 100))
+            ->set('uploads.cleanliness', [$this->fakePhoto(withExif: true)])
             ->call('uploadDocument', 'cleanliness')
             ->assertHasNoErrors();
 
@@ -131,7 +206,7 @@ class DocumentUploadTest extends TestCase
 
         Livewire::actingAs($owner)
             ->test(RegisterRestaurant::class)
-            ->set('uploads.cleanliness', UploadedFile::fake()->create('cleanliness.pdf', 100))
+            ->set('uploads.cleanliness', [$this->fakePhoto(withExif: true)])
             ->set('expiryDates.cleanliness', 'not-a-date')
             ->call('uploadDocument', 'cleanliness')
             ->assertHasErrors(['expiryDates.cleanliness']);

@@ -140,7 +140,7 @@ class RegisterRestaurantTest extends TestCase
             ->test(RegisterRestaurant::class)
             ->call('openPreview')
             ->assertSet('panel', 'preview')
-            ->assertSee('Compliance Checklist');
+            ->assertSee('Premises Cleanliness');
     }
 
     public function test_owner_can_open_a_document_and_see_its_requirements(): void
