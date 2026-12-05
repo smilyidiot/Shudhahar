@@ -30,8 +30,6 @@
                 @forelse ($restaurant->documents as $document)
                     @php
                         $isOpen = $activeCategoryValue === $document->category->value;
-                        $fileExists = \Illuminate\Support\Facades\Storage::disk('local')->exists($document->file_path);
-                        $fileExt = strtolower(pathinfo($document->file_path, PATHINFO_EXTENSION));
                     @endphp
                     <div class="border-t border-stone-100 pt-5 first:border-t-0 first:pt-0">
                         <button type="button"
@@ -72,32 +70,7 @@
                                     </span>
                                 @endif
 
-                                @if ($fileExists)
-                                    @if (in_array($fileExt, ['jpg', 'jpeg', 'png', 'webp', 'gif']))
-                                        <img src="{{ route('documents.file', $document) }}" alt="{{ $document->category->label() }}" class="w-full rounded-lg ring-1 ring-stone-900/5">
-                                    @elseif ($fileExt === 'pdf')
-                                        {{-- Chrome's PDF viewer can render blank the first time an iframe
-                                             appears inside this scrollable drawer. A tiny resize nudge forces
-                                             it to repaint, but the plugin's own init time varies, so retry the
-                                             nudge a few times rather than once. --}}
-                                        <iframe src="{{ route('documents.file', $document) }}" class="w-full h-80 rounded-lg ring-1 ring-stone-900/5" title="{{ $document->category->label() }}"
-                                                x-data x-init="$el.addEventListener('load', () => {
-                                                    const nudge = () => {
-                                                        const h = $el.offsetHeight;
-                                                        $el.style.height = (h - 1) + 'px';
-                                                        requestAnimationFrame(() => { $el.style.height = h + 'px' });
-                                                    };
-                                                    [300, 700, 1200, 2000].forEach(delay => setTimeout(nudge, delay));
-                                                })"></iframe>
-                                    @else
-                                        <a href="{{ route('documents.file', $document) }}" target="_blank" rel="noopener"
-                                           class="inline-flex items-center gap-1.5 text-sm font-medium text-accent-700 hover:text-accent-900 transition-colors duration-150">
-                                            {{ __('Open file') }}
-                                        </a>
-                                    @endif
-                                @else
-                                    <p class="text-sm text-stone-400 italic">{{ __('No file on record for this demo document.') }}</p>
-                                @endif
+                                <x-document-photo-gallery :photos="$document->photos" />
 
                                 @if ($document->status->value === 'pending')
                                     <textarea wire:model="notes.{{ $document->category->value }}"
@@ -253,8 +226,6 @@
                     @elseif ($panel === 'document' && $this->activeCategory)
                         @php
                             $guidance = $this->activeCategory->guidance();
-                            $fileExists = $this->activeDocument && \Illuminate\Support\Facades\Storage::disk('local')->exists($this->activeDocument->file_path);
-                            $fileExt = $this->activeDocument ? strtolower(pathinfo($this->activeDocument->file_path, PATHINFO_EXTENSION)) : null;
                         @endphp
                         <div class="bg-white shadow-card ring-1 ring-stone-900/5 rounded-2xl p-6 space-y-5 max-h-[85vh] overflow-y-auto">
                             <div class="flex items-start justify-between gap-3">
@@ -313,21 +284,8 @@
                             </div>
 
                             <div class="border-t border-stone-100 pt-4 space-y-3">
-                                <h4 class="text-xs font-semibold uppercase tracking-wide text-stone-500">{{ __('Uploaded File') }}</h4>
-                                @if ($fileExists)
-                                    @if (in_array($fileExt, ['jpg', 'jpeg', 'png', 'webp', 'gif']))
-                                        <img src="{{ route('documents.file', $this->activeDocument) }}" alt="{{ $this->activeCategory->label() }}" class="w-full rounded-lg ring-1 ring-stone-900/5">
-                                    @elseif ($fileExt === 'pdf')
-                                        <iframe src="{{ route('documents.file', $this->activeDocument) }}" class="w-full h-80 rounded-lg ring-1 ring-stone-900/5" title="{{ $this->activeCategory->label() }}"></iframe>
-                                    @else
-                                        <a href="{{ route('documents.file', $this->activeDocument) }}" target="_blank" rel="noopener"
-                                           class="inline-flex items-center gap-1.5 text-sm font-medium text-accent-700 hover:text-accent-900 transition-colors duration-150">
-                                            {{ __('Open file') }}
-                                        </a>
-                                    @endif
-                                @else
-                                    <p class="text-sm text-stone-400 italic">{{ __('No file on record for this demo document.') }}</p>
-                                @endif
+                                <h4 class="text-xs font-semibold uppercase tracking-wide text-stone-500">{{ __('Photos') }}</h4>
+                                <x-document-photo-gallery :photos="$this->activeDocument?->photos ?? collect()" />
                             </div>
 
                             @if ($this->activeDocument->status->value === 'pending')

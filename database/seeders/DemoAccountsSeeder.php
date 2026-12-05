@@ -9,8 +9,8 @@ use Illuminate\Database\Seeder;
  * One demo account per non-owner role, all sharing the password
  * 'password' — lets anyone reviewing the app sign in and see the
  * officer/admin experience without registering their own account.
- * Owner demo accounts come from PrabhadeviRestaurantsSeeder/DemoDataSeeder
- * instead, since each owner needs its own restaurant attached.
+ * Owner demo accounts come from DemoDataSeeder instead, since each owner
+ * needs its own restaurant attached.
  */
 class DemoAccountsSeeder extends Seeder
 {

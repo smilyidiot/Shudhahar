@@ -100,6 +100,19 @@ documents
   created_at, updated_at
   -- resubmission = new row, same restaurant_id + category; keep old rows for audit history
 
+hygiene_activity_logs
+  id, restaurant_id (FK restaurants), activity_type (string — App\Enums\HygieneActivityType,
+    a fixed, non-owner-editable list, not a separate lookup table), performed_by (FK users),
+  performed_at (datetime), notes (text, nullable), created_at, updated_at
+  -- one row per type per day enforced in app code, not a DB constraint
+
+hygiene_activity_photos
+  id, hygiene_activity_log_id (FK hygiene_activity_logs), file_path,
+  taken_at (datetime, read from the file's own EXIF), latitude, longitude (decimal),
+  created_at, updated_at
+  -- a photo is rejected at upload (PhotoHasGpsAndTimestamp) unless it carries both GPS and a
+  -- timestamp in its own EXIF data; these columns are read back from the file, not user input
+
 complaints
   id, restaurant_id (FK restaurants), user_id (FK users), text,
   status enum(OPEN, INVESTIGATING, RESOLVED),
@@ -292,4 +305,9 @@ This plan is built and will be executed with AI-assisted development tools (Clau
   - Removed the vestigial "public" account role — self-registration is owner-only now; a logged-out guest already had every capability a "public" account offered, so the role only undercut the no-login goal (see §2).
   - Public restaurant profile now shows each approved category's validity (valid/expiring soon/expired), not just approved/not — reuses `Document::expiry_status`, still never exposes the raw file.
   - QR codes: added `restaurants.public_token` (ULID) as the stable public route key, `simplesoftwareio/simple-qrcode` for generation, and an owner-side "Download QR Code" panel. Serves **SVG**, not PNG as originally sketched — PNG generation needs the Imagick extension, which isn't guaranteed to be present, and SVG is vector (prints crisp at any size, which matters for something laminated at the premises).
-  - **Still ahead (Phases 2-4, not yet built):** daily hygiene activity log with photo evidence (new `hygiene_activity_types`/`hygiene_activity_logs`/`hygiene_activity_photos` tables — the biggest phase), officer-side inspections + violations tracking (`inspections`/`violations`), and anonymous hygiene-concern reporting (`hygiene_concerns`, deliberately no `user_id` — a deviation from this doc's original account-tied complaint design in §4, made consistent with the no-login direction).
+  - **Still ahead (Phases 3-4, not yet built):** officer-side inspections + violations tracking (`inspections`/`violations`), and anonymous hygiene-concern reporting (`hygiene_concerns`, deliberately no `user_id` — a deviation from this doc's original account-tied complaint design in §4, made consistent with the no-login direction).
+- 2026-12-05: **Phase 2 shipped** — daily hygiene activity log with photo evidence (items 1.3/1.4/1.6/2.3/2.4 of the senior's list):
+  - New `hygiene_activity_logs`/`hygiene_activity_photos` tables. Activity types are a fixed PHP enum (`App\Enums\HygieneActivityType`), not a seeded `hygiene_activity_types` table as originally sketched — simpler for a closed, non-owner-editable list, with no behavior difference.
+  - Every uploaded photo must carry real EXIF GPS coordinates and a timestamp (`App\Rules\PhotoHasGpsAndTimestamp`, reading `exif_read_data()` via a newly-enabled `ext-exif`); a photo missing either is rejected with an explanatory error rather than silently accepted. Validated photos are served through a dedicated controller using the same verified-OR-officer-OR-owner visibility rule as the rest of the public-facing evidence (not the compliance-document policy, which stays private per §2).
+  - Owner-side checklist UI at `/restaurant/activity-log` (one card per activity type, done/pending-today status, photo + optional notes); public profile shows the same checklist with "last performed" and thumbnails.
+  - Demo data reduced from 10 seeded restaurants (across two seeder files, now consolidated into one) to 3 — Trishna Seafood House and Modakam (verified, to showcase the new public features) and Utsav Restaurant (kept pending-review so the officer-review flow stays demoable) — each with real, non-placeholder hygiene-log photos sourced from Pexels (free-use license) and stamped with genuine on-file EXIF data via a hand-rolled JPEG/EXIF writer (`App\Support\JpegExifWriter`), round-tripped through the same validation path a real upload takes.

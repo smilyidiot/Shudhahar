@@ -6,7 +6,10 @@ use App\Enums\DocumentCategory;
 use App\Enums\DocumentStatus;
 use App\Enums\RestaurantStatus;
 use App\Models\Document;
+use App\Models\DocumentPhoto;
 use App\Models\Restaurant;
+use App\Rules\PhotoHasGpsAndTimestamp;
+use App\Support\PhotoExifData;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -43,11 +46,24 @@ class RegisterRestaurant extends Component
 
     /**
      * Pending file uploads, keyed by document category value
-     * (e.g. $uploads['cleanliness']), one slot per category.
+     * (e.g. $uploads['cleanliness']) — one slot per category, each an
+     * array since a category's evidence is a photo gallery, not a single
+     * file (e.g. several premises-cleanliness photos, or one Staff Health
+     * photo per staff member uploaded together).
      *
      * @var array<string, mixed>
      */
     public array $uploads = [];
+
+    /**
+     * One caption applied to every photo in that category's upload batch —
+     * a general description for the photo-gallery categories, or a staff
+     * member's name for Staff Health, where each upload is one person's
+     * check.
+     *
+     * @var array<string, string|null>
+     */
+    public array $captions = [];
 
     /**
      * True while the restaurant-details card is showing its edit form
@@ -80,7 +96,7 @@ class RegisterRestaurant extends Component
 
     public function mount(): void
     {
-        $this->existing = Restaurant::with('documents')->where('owner_id', Auth::id())->first();
+        $this->existing = Restaurant::with('documents.photos')->where('owner_id', Auth::id())->first();
     }
 
     public function register(): void
@@ -131,7 +147,7 @@ class RegisterRestaurant extends Component
         ]);
 
         $this->existing->update($validated);
-        $this->existing = $this->existing->fresh('documents');
+        $this->existing = $this->existing->fresh('documents.photos');
         $this->editingDetails = false;
     }
 
@@ -169,9 +185,12 @@ class RegisterRestaurant extends Component
     }
 
     /**
-     * Upload (or re-upload) the document for one category. A re-upload
-     * overwrites the same row and resets it to 'pending' for re-review —
-     * kept simple for the demo rather than preserving upload history.
+     * Adds one or more photos to a category's evidence gallery. New photos
+     * are added alongside whatever's already there (not a replacement —
+     * the point is an accumulating gallery, e.g. successive cleaning
+     * photos or one Staff Health photo per staff member) and reset the
+     * category back to 'pending' for re-review, since there's new
+     * evidence an officer hasn't seen yet.
      */
     public function uploadDocument(string $categoryValue): void
     {
@@ -180,35 +199,47 @@ class RegisterRestaurant extends Component
         $category = DocumentCategory::from($categoryValue);
 
         $this->validate([
-            "uploads.{$categoryValue}" => ['required', 'file', 'max:5120'],
+            "uploads.{$categoryValue}" => ['required', 'array', 'min:1'],
+            "uploads.{$categoryValue}.*" => ['required', 'image', 'max:5120', new PhotoHasGpsAndTimestamp],
+            "captions.{$categoryValue}" => ['nullable', 'string', 'max:255'],
             "expiryDates.{$categoryValue}" => ['nullable', 'date'],
         ]);
-
-        $path = $this->uploads[$categoryValue]->store(
-            "documents/{$this->existing->id}",
-            'local'
-        );
 
         // 'status' and 'notes' aren't mass-assignable (an officer's review
         // shouldn't be settable from upload input), so they're set directly
         // as properties below — this also resets a previously-rejected
-        // document back to 'pending' on re-upload.
+        // document back to 'pending' once new evidence comes in.
         $document = Document::updateOrCreate(
             ['restaurant_id' => $this->existing->id, 'category' => $category],
-            ['file_path' => $path, 'expiry_date' => $this->expiryDates[$categoryValue] ?? null]
+            ['expiry_date' => $this->expiryDates[$categoryValue] ?? null]
         );
         $document->status = DocumentStatus::Pending;
         $document->notes = null;
         $document->save();
 
-        unset($this->uploads[$categoryValue]);
+        foreach ($this->uploads[$categoryValue] as $upload) {
+            $exif = PhotoExifData::fromFile($upload->getRealPath());
+
+            $path = $upload->store("documents/{$this->existing->id}/{$categoryValue}", 'local');
+
+            DocumentPhoto::create([
+                'document_id' => $document->id,
+                'file_path' => $path,
+                'caption' => $this->captions[$categoryValue] ?? null,
+                'taken_at' => $exif->takenAt,
+                'latitude' => $exif->latitude,
+                'longitude' => $exif->longitude,
+            ]);
+        }
+
+        unset($this->uploads[$categoryValue], $this->captions[$categoryValue]);
 
         if ($this->existing->status === RestaurantStatus::Draft) {
             $this->existing->status = RestaurantStatus::PendingReview;
             $this->existing->save();
         }
 
-        $this->existing = $this->existing->fresh('documents');
+        $this->existing = $this->existing->fresh('documents.photos');
     }
 
     /**

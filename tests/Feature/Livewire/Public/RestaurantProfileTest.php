@@ -3,12 +3,17 @@
 namespace Tests\Feature\Livewire\Public;
 
 use App\Enums\DocumentCategory;
+use App\Enums\HygieneActivityType;
 use App\Enums\RestaurantStatus;
+use App\Livewire\Public\RestaurantProfile;
 use App\Models\Document;
+use App\Models\DocumentPhoto;
+use App\Models\HygieneActivityLog;
 use App\Models\Restaurant;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class RestaurantProfileTest extends TestCase
@@ -50,15 +55,19 @@ class RestaurantProfileTest extends TestCase
         $this->get(route('restaurants.show', $restaurant))->assertNotFound();
     }
 
-    public function test_profile_shows_approved_categories_only_never_raw_files(): void
+    public function test_profile_shows_all_submitted_categories_and_their_photo_evidence(): void
     {
         $restaurant = Restaurant::factory()->create(['status' => RestaurantStatus::Verified]);
 
-        Document::factory()->create([
+        $document = Document::factory()->create([
             'restaurant_id' => $restaurant->id,
             'category' => DocumentCategory::Cleanliness,
             'status' => 'approved',
-            'file_path' => 'documents/secret-owner-upload.pdf',
+        ]);
+        DocumentPhoto::factory()->create([
+            'document_id' => $document->id,
+            'file_path' => 'documents/secret-owner-upload.jpg',
+            'caption' => 'Dining area cleaned and sanitized',
         ]);
         Document::factory()->create([
             'restaurant_id' => $restaurant->id,
@@ -70,25 +79,31 @@ class RestaurantProfileTest extends TestCase
 
         $response->assertSee(DocumentCategory::Cleanliness->label());
         $response->assertSee(DocumentCategory::PestControl->label());
-        $response->assertDontSee('secret-owner-upload.pdf');
+        $response->assertSee('Dining area cleaned and sanitized');
+        // The raw storage path is never printed — photos are served through
+        // the document-photos route, keyed by the photo's id, not its path.
+        $response->assertDontSee('secret-owner-upload.jpg');
     }
 
     public function test_profile_shows_certificate_validity_without_exposing_the_file(): void
     {
         $restaurant = Restaurant::factory()->create(['status' => RestaurantStatus::Verified]);
 
-        Document::factory()->create([
+        $document = Document::factory()->create([
             'restaurant_id' => $restaurant->id,
             'category' => DocumentCategory::Cleanliness,
             'status' => 'approved',
             'expiry_date' => now()->addDays(5),
-            'file_path' => 'documents/secret-owner-upload.pdf',
+        ]);
+        DocumentPhoto::factory()->create([
+            'document_id' => $document->id,
+            'file_path' => 'documents/secret-owner-upload.jpg',
         ]);
 
         $response = $this->get(route('restaurants.show', $restaurant));
 
         $response->assertSee('Expiring soon');
-        $response->assertDontSee('secret-owner-upload.pdf');
+        $response->assertDontSee('secret-owner-upload.jpg');
     }
 
     public function test_profile_shows_a_share_qr_code_for_a_verified_restaurant(): void
@@ -111,6 +126,73 @@ class RestaurantProfileTest extends TestCase
             ->get(route('restaurants.show', $restaurant))
             ->assertOk()
             ->assertDontSee('Share This Restaurant');
+    }
+
+    public function test_profile_shows_daily_hygiene_log_with_done_today_status(): void
+    {
+        $restaurant = Restaurant::factory()->create(['status' => RestaurantStatus::Verified]);
+        $owner = User::factory()->create();
+
+        HygieneActivityLog::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'activity_type' => HygieneActivityType::KitchenSurfaceCleaning,
+            'performed_by' => $owner->id,
+            'performed_at' => now(),
+        ]);
+
+        // Kitchen Surface Cleaning's evidence lives under the Kitchen Hygiene
+        // compliance category in the new two-panel layout — select it first.
+        Livewire::test(RestaurantProfile::class, ['restaurant' => $restaurant])
+            ->call('selectCategory', DocumentCategory::KitchenHygiene->value)
+            ->assertSee('Daily Activities')
+            ->assertSee(HygieneActivityType::KitchenSurfaceCleaning->label())
+            ->assertSee('Done today')
+            ->assertSee('Pending today');
+    }
+
+    public function test_rejected_category_status_is_visible_to_a_public_guest(): void
+    {
+        $restaurant = Restaurant::factory()->create(['status' => RestaurantStatus::Verified]);
+
+        Document::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'category' => DocumentCategory::PestControl,
+            'status' => 'rejected',
+            'notes' => 'Blurry photo, please resubmit.',
+        ]);
+
+        Livewire::test(RestaurantProfile::class, ['restaurant' => $restaurant])
+            ->call('selectCategory', DocumentCategory::PestControl->value)
+            ->assertSee('Rejected')
+            ->assertDontSee('Blurry photo, please resubmit.');
+    }
+
+    public function test_owner_preview_sees_officer_remarks_on_a_rejected_category(): void
+    {
+        $owner = User::factory()->create();
+        $owner->assignRole('owner');
+        $restaurant = Restaurant::factory()->create(['owner_id' => $owner->id, 'status' => RestaurantStatus::PendingReview]);
+
+        Document::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'category' => DocumentCategory::PestControl,
+            'status' => 'rejected',
+            'notes' => 'Blurry photo, please resubmit.',
+        ]);
+
+        Livewire::actingAs($owner)
+            ->test(RestaurantProfile::class, ['restaurant' => $restaurant])
+            ->call('selectCategory', DocumentCategory::PestControl->value)
+            ->assertSee('Blurry photo, please resubmit.');
+    }
+
+    public function test_category_with_no_evidence_shows_an_empty_state(): void
+    {
+        $restaurant = Restaurant::factory()->create(['status' => RestaurantStatus::Verified]);
+
+        Livewire::test(RestaurantProfile::class, ['restaurant' => $restaurant])
+            ->call('selectCategory', DocumentCategory::FireSafety->value)
+            ->assertSee('No evidence recorded yet for this category.');
     }
 
     public function test_officer_can_preview_an_unverified_restaurant_profile(): void

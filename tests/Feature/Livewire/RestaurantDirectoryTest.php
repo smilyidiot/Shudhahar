@@ -77,7 +77,7 @@ class RestaurantDirectoryTest extends TestCase
         Livewire::actingAs($otherUser)
             ->test(RestaurantDirectory::class)
             ->call('selectRestaurant', $restaurant->id)
-            ->assertSee('Compliance Checklist');
+            ->assertSee('Premises Cleanliness');
     }
 
     public function test_tabs_filter_by_status(): void
@@ -121,7 +121,7 @@ class RestaurantDirectoryTest extends TestCase
         Livewire::actingAs($adminUser)
             ->test(RestaurantDirectory::class)
             ->call('selectRestaurant', $restaurant->id)
-            ->assertSee('Compliance Checklist')
+            ->assertSee('Premises Cleanliness')
             ->assertDontSee('Preview mode');
     }
 

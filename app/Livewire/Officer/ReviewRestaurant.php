@@ -52,7 +52,7 @@ class ReviewRestaurant extends Component
         // is now open to any authenticated user for the general directory.
         $this->authorize('review', $restaurant);
 
-        $this->restaurant = $restaurant->load('documents');
+        $this->restaurant = $restaurant->load('documents.photos');
         $this->embedded = $embedded;
 
         // Default to the first submitted document so the review page
@@ -102,7 +102,7 @@ class ReviewRestaurant extends Component
         $document->notes = null;
         $document->save();
 
-        $this->restaurant->refresh()->load('documents');
+        $this->restaurant->refresh()->load('documents.photos');
     }
 
     public function reject(int $documentId): void
@@ -122,7 +122,7 @@ class ReviewRestaurant extends Component
         $document->notes = $this->notes[$categoryValue];
         $document->save();
 
-        $this->restaurant->refresh()->load('documents');
+        $this->restaurant->refresh()->load('documents.photos');
     }
 
     public function markVerified(): void

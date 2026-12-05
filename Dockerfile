@@ -6,7 +6,7 @@ FROM php:8.3-cli-bookworm
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         git unzip libsqlite3-dev libzip-dev libonig-dev libpng-dev curl ca-certificates gnupg \
-    && docker-php-ext-install pdo pdo_sqlite zip bcmath mbstring gd \
+    && docker-php-ext-install pdo pdo_sqlite zip bcmath mbstring gd exif \
     && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
