@@ -37,11 +37,14 @@ A diner has no way to verify a restaurant's food-safety claims (clean kitchen, g
 - Every action is logged to `audit_logs` (actor, action, entity, timestamp) — **non-negotiable even in MVP**; this is the accountability story for a future government pitch
 - Cannot: review restaurants outside their jurisdiction (enforce via policy/middleware, not just UI hiding)
 
-### Public User
-- Browse/search restaurants (location, name, cuisine)
-- View a restaurant's public profile: verified badge, rating, which document categories are verified, last verification date
-- File a complaint/comment
-- Cannot: see raw uploaded documents/files (only officer-attested status) — avoids leaking an owner's private certificates
+### Public (no account — anonymous guest, as of 2026-12-05)
+- Browse/search restaurants (location, name, cuisine), reachable directly via a QR code printed at the premises
+- View a restaurant's public profile: verified badge, rating, which document categories are verified + their validity (valid/expiring/expired), last verification date
+- View the daily hygiene activity log and its timestamped photos (see §4's `hygiene_activity_logs`/`hygiene_activity_photos` — distinct from compliance documents, and deliberately public-facing)
+- File a hygiene concern, with no account needed
+- Cannot: see raw uploaded compliance documents/files (only officer-attested status + validity) — avoids leaking an owner's private certificates. This does **not** apply to hygiene activity photos, which are a different, intentionally public evidence type.
+
+There is no longer a separate "Public User" account/role — self-registration is owner-only. A logged-out visitor already had every capability above; keeping a "public" account type implied an account was the way in, which was backwards from the goal of zero-login access. See §11 Change Log (2026-12-05).
 
 ### Admin (not MVP, but reserve the role now so `users.role` enum doesn't need a migration later)
 - Manage officer jurisdictions, cross-officer analytics — build later (§7)
@@ -75,11 +78,15 @@ OPEN -> INVESTIGATING -> RESOLVED
 
 ```
 users
-  id, name, email, password_hash, role enum(OWNER, OFFICER, PUBLIC, ADMIN),
+  id, name, email, password_hash, role enum(OWNER, OFFICER, ADMIN),
   jurisdiction (nullable, pincode/region — officers only), created_at, updated_at
+  -- PUBLIC removed 2026-12-05: a guest already had every public capability with
+  -- no account at all, so a "public" account type only undercut the no-login goal
 
 restaurants
-  id, owner_id (FK users), name, address, lat, lng, fssai_license_no,
+  id, owner_id (FK users), public_token (ULID, unique, indexed — opaque, stable
+    public route key for the QR-code URL; not the sequentially-guessable id),
+  name, address, lat, lng, fssai_license_no,
   category/cuisine, status enum(DRAFT, PENDING_REVIEW, VERIFIED, REJECTED),
   assigned_officer_id (FK users, nullable), rating (nullable, int),
   created_at, updated_at
@@ -183,7 +190,7 @@ audit_logs
 - Super Admin / Regional Head role: manage jurisdictions, cross-officer analytics
 
 **Public-facing**
-- QR code per verified restaurant (printed at premises, links to live profile)
+- ~~QR code per verified restaurant (printed at premises, links to live profile)~~ — **built 2026-12-05**, owner-downloadable SVG from the restaurant dashboard (see §11)
 - Hygiene star-rating badge system
 - Follow a restaurant / notification on rating change
 - Public health alert broadcast (outbreak linked to a restaurant)
@@ -281,3 +288,8 @@ This plan is built and will be executed with AI-assisted development tools (Clau
 
 - Initial spec drafted alongside the ShudhAhar one-pager, core 3-role MVP scope, PHP/Laravel stack decided.
 - 2026-12-01: added §10 (senior sign-off: scope commitments, acceptance criteria, 5-phase/10-week timeline) and `documents.expiry_date` to the schema, in response to senior feedback on the one-pager.
+- 2026-12-05: closing the gap to the senior's full requirement list (Public/Customer, Owner, Officer items), built as a 4-phase roadmap. **Phase 1 (this change) shipped:**
+  - Removed the vestigial "public" account role — self-registration is owner-only now; a logged-out guest already had every capability a "public" account offered, so the role only undercut the no-login goal (see §2).
+  - Public restaurant profile now shows each approved category's validity (valid/expiring soon/expired), not just approved/not — reuses `Document::expiry_status`, still never exposes the raw file.
+  - QR codes: added `restaurants.public_token` (ULID) as the stable public route key, `simplesoftwareio/simple-qrcode` for generation, and an owner-side "Download QR Code" panel. Serves **SVG**, not PNG as originally sketched — PNG generation needs the Imagick extension, which isn't guaranteed to be present, and SVG is vector (prints crisp at any size, which matters for something laminated at the premises).
+  - **Still ahead (Phases 2-4, not yet built):** daily hygiene activity log with photo evidence (new `hygiene_activity_types`/`hygiene_activity_logs`/`hygiene_activity_photos` tables — the biggest phase), officer-side inspections + violations tracking (`inspections`/`violations`), and anonymous hygiene-concern reporting (`hygiene_concerns`, deliberately no `user_id` — a deviation from this doc's original account-tied complaint design in §4, made consistent with the no-login direction).

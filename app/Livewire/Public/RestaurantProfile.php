@@ -39,19 +39,28 @@ class RestaurantProfile extends Component
     }
 
     /**
-     * Category => whether it's approved, for the public-facing checklist.
-     * Raw documents/files are never exposed here, only the approved status.
+     * Category => approval + validity status, for the public-facing
+     * checklist. Raw documents/files are never exposed here, only the
+     * approved status and the certificate's validity window.
      *
-     * @return array<string, bool>
+     * @return array<string, array{approved: bool, expiry_status: ?string, expiry_date: ?\Carbon\Carbon}>
      */
     public function getApprovedCategoriesProperty(): array
     {
-        $approved = $this->restaurant->documents
+        $approvedDocuments = $this->restaurant->documents
             ->where('status', DocumentStatus::Approved)
-            ->pluck('category');
+            ->keyBy(fn ($document) => $document->category->value);
 
         return collect(DocumentCategory::cases())
-            ->mapWithKeys(fn (DocumentCategory $category) => [$category->value => $approved->contains($category)])
+            ->mapWithKeys(function (DocumentCategory $category) use ($approvedDocuments) {
+                $document = $approvedDocuments->get($category->value);
+
+                return [$category->value => [
+                    'approved' => $document !== null,
+                    'expiry_status' => $document?->expiry_status,
+                    'expiry_date' => $document?->expiry_date,
+                ]];
+            })
             ->all();
     }
 

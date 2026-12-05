@@ -29,8 +29,7 @@ class RegistrationTest extends TestCase
             ->set('name', 'Test User')
             ->set('email', 'test@example.com')
             ->set('password', 'password')
-            ->set('password_confirmation', 'password')
-            ->set('role', 'owner');
+            ->set('password_confirmation', 'password');
 
         $component->call('register');
 
@@ -38,25 +37,5 @@ class RegistrationTest extends TestCase
 
         $this->assertAuthenticated();
         $this->assertTrue(User::whereEmail('test@example.com')->first()->hasRole('owner'));
-    }
-
-    public function test_registering_as_officer_or_admin_is_rejected(): void
-    {
-        $this->seed(RoleSeeder::class);
-
-        foreach (['officer', 'admin'] as $disallowedRole) {
-            $component = Volt::test('pages.auth.register')
-                ->set('name', 'Test User')
-                ->set('email', $disallowedRole.'@example.com')
-                ->set('password', 'password')
-                ->set('password_confirmation', 'password')
-                ->set('role', $disallowedRole);
-
-            $component->call('register');
-
-            $component->assertHasErrors(['role']);
-        }
-
-        $this->assertGuest();
     }
 }

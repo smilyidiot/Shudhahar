@@ -9,12 +9,12 @@ use Spatie\Permission\Models\Role;
 class RoleSeeder extends Seeder
 {
     /**
-     * The four ShudhAhar roles. No permissions are attached yet —
+     * The three ShudhAhar roles. No permissions are attached yet —
      * each feature wires its own permission checks as it's built.
      *
      * @var list<string>
      */
-    private const ROLES = ['owner', 'officer', 'public', 'admin'];
+    private const ROLES = ['owner', 'officer', 'admin'];
 
     /**
      * Run the database seeds.

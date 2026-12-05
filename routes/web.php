@@ -17,7 +17,7 @@ Route::get('/', function () {
 
 // Public — no auth required, open to anyone.
 Route::get('restaurants', SearchRestaurants::class)->name('restaurants.index');
-Route::get('restaurants/{restaurant}', RestaurantProfile::class)->name('restaurants.show');
+Route::get('restaurants/{restaurant:public_token}', RestaurantProfile::class)->name('restaurants.show');
 
 Route::view('dashboard', 'dashboard')
     ->middleware(['auth', 'verified'])

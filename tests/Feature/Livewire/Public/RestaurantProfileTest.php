@@ -73,6 +73,24 @@ class RestaurantProfileTest extends TestCase
         $response->assertDontSee('secret-owner-upload.pdf');
     }
 
+    public function test_profile_shows_certificate_validity_without_exposing_the_file(): void
+    {
+        $restaurant = Restaurant::factory()->create(['status' => RestaurantStatus::Verified]);
+
+        Document::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'category' => DocumentCategory::Cleanliness,
+            'status' => 'approved',
+            'expiry_date' => now()->addDays(5),
+            'file_path' => 'documents/secret-owner-upload.pdf',
+        ]);
+
+        $response = $this->get(route('restaurants.show', $restaurant));
+
+        $response->assertSee('Expiring soon');
+        $response->assertDontSee('secret-owner-upload.pdf');
+    }
+
     public function test_officer_can_preview_an_unverified_restaurant_profile(): void
     {
         $officer = User::factory()->create();

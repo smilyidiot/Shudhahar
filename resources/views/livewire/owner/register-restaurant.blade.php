@@ -83,6 +83,20 @@
                     <x-stat-card label="{{ __('Rejected') }}" :value="$rejectedDocs->count()" :accent="$rejectedDocs->count() > 0" />
                 </div>
 
+                <div class="bg-white overflow-hidden shadow-card ring-1 ring-stone-900/5 rounded-2xl">
+                    <div class="p-8 text-stone-900">
+                        <h3 class="font-serif text-xl font-semibold mb-2">{{ __('QR Code') }}</h3>
+                        <p class="text-sm text-stone-500 mb-4">{{ __('Print this and display it at your premises — scanning it opens your public profile with no login needed.') }}</p>
+                        <button type="button" wire:click="downloadQr"
+                                class="inline-flex items-center gap-1.5 text-sm font-medium text-accent-700 hover:text-accent-900 transition-colors duration-150">
+                            {{ __('Download QR Code') }}
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
                 @if ($rejectedDocs->isNotEmpty())
                     <div class="bg-rose-50 ring-1 ring-rose-200 rounded-2xl p-6">
                         <h3 class="font-serif text-lg font-semibold text-rose-900 mb-3">{{ __('Needs Attention') }}</h3>

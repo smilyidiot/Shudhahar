@@ -29,7 +29,7 @@ class RestaurantDirectoryTest extends TestCase
 
     public function test_any_authenticated_role_can_view_the_directory(): void
     {
-        foreach (['officer', 'owner', 'admin', 'public'] as $role) {
+        foreach (['officer', 'owner', 'admin'] as $role) {
             $user = User::factory()->create();
             $user->assignRole($role);
 
@@ -52,14 +52,14 @@ class RestaurantDirectoryTest extends TestCase
             ->assertSee('Draft Dhaba');
     }
 
-    public function test_public_role_also_sees_both_verified_and_unverified_restaurants(): void
+    public function test_a_non_privileged_user_also_sees_both_verified_and_unverified_restaurants(): void
     {
-        $publicUser = User::factory()->create();
-        $publicUser->assignRole('public');
+        $otherUser = User::factory()->create();
+        $otherUser->assignRole('owner');
         Restaurant::factory()->create(['name' => 'Verified Dhaba', 'status' => RestaurantStatus::Verified]);
         Restaurant::factory()->create(['name' => 'Draft Dhaba', 'status' => RestaurantStatus::Draft]);
 
-        Livewire::actingAs($publicUser)
+        Livewire::actingAs($otherUser)
             ->test(RestaurantDirectory::class)
             ->assertSee('Verified Dhaba')
             ->assertSee('Draft Dhaba')
@@ -68,13 +68,13 @@ class RestaurantDirectoryTest extends TestCase
             ->assertDontSee('Draft Dhaba');
     }
 
-    public function test_public_role_sees_the_preview_panel_for_a_verified_restaurant(): void
+    public function test_a_non_privileged_user_sees_the_preview_panel_for_a_verified_restaurant(): void
     {
-        $publicUser = User::factory()->create();
-        $publicUser->assignRole('public');
+        $otherUser = User::factory()->create();
+        $otherUser->assignRole('owner');
         $restaurant = Restaurant::factory()->create(['status' => RestaurantStatus::Verified]);
 
-        Livewire::actingAs($publicUser)
+        Livewire::actingAs($otherUser)
             ->test(RestaurantDirectory::class)
             ->call('selectRestaurant', $restaurant->id)
             ->assertSee('Compliance Checklist');

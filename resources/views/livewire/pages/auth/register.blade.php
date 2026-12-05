@@ -14,13 +14,12 @@ new #[Layout('layouts.guest-split')] class extends Component
     public string $email = '';
     public string $password = '';
     public string $password_confirmation = '';
-    public string $role = 'owner';
 
     /**
      * Handle an incoming registration request.
      *
-     * Only 'owner' and 'public' are offered here — officer/admin accounts
-     * are provisioned manually, never through public self-registration.
+     * Self-registration is owner-only — officer/admin accounts are
+     * provisioned manually, never through public self-registration.
      */
     public function register(): void
     {
@@ -28,16 +27,13 @@ new #[Layout('layouts.guest-split')] class extends Component
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
             'password' => ['required', 'string', 'confirmed', Rules\Password::defaults()],
-            'role' => ['required', 'string', 'in:owner,public'],
         ]);
 
-        $role = $validated['role'];
-        unset($validated['role']);
         $validated['password'] = Hash::make($validated['password']);
 
         event(new Registered($user = User::create($validated)));
 
-        $user->assignRole($role);
+        $user->assignRole('owner');
 
         Auth::login($user);
 
@@ -47,7 +43,7 @@ new #[Layout('layouts.guest-split')] class extends Component
 
 <div>
     <h1 class="font-serif text-2xl font-semibold text-stone-900 mb-1">{{ __('Create your account') }}</h1>
-    <p class="text-sm text-stone-500 mb-6">{{ __('Join as a restaurant owner or a public member.') }}</p>
+    <p class="text-sm text-stone-500 mb-6">{{ __('Register your restaurant to get started.') }}</p>
 
     <form wire:submit="register">
         <!-- Name -->
@@ -85,24 +81,6 @@ new #[Layout('layouts.guest-split')] class extends Component
                             name="password_confirmation" required autocomplete="new-password" />
 
             <x-input-error :messages="$errors->get('password_confirmation')" class="mt-2" />
-        </div>
-
-        <!-- Account Type -->
-        <div class="mt-5">
-            <x-input-label :value="__('I am registering as a')" />
-
-            <div class="mt-2 grid grid-cols-2 gap-3">
-                <label class="relative flex items-center justify-center gap-2 rounded-lg border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-600 cursor-pointer transition-colors duration-150 has-[:checked]:border-accent-400 has-[:checked]:bg-accent-50 has-[:checked]:text-accent-800">
-                    <input type="radio" wire:model="role" value="owner" name="role" class="sr-only">
-                    {{ __('Restaurant Owner') }}
-                </label>
-                <label class="relative flex items-center justify-center gap-2 rounded-lg border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-600 cursor-pointer transition-colors duration-150 has-[:checked]:border-accent-400 has-[:checked]:bg-accent-50 has-[:checked]:text-accent-800">
-                    <input type="radio" wire:model="role" value="public" name="role" class="sr-only">
-                    {{ __('Public User') }}
-                </label>
-            </div>
-
-            <x-input-error :messages="$errors->get('role')" class="mt-2" />
         </div>
 
         <div class="flex items-center justify-end mt-4">

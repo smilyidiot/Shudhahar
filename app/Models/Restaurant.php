@@ -12,12 +12,20 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 #[Fillable(['owner_id', 'name', 'address', 'phone', 'description', 'lat', 'lng', 'fssai_license_no', 'category', 'cover_image'])]
 class Restaurant extends Model
 {
     /** @use HasFactory<\Database\Factories\RestaurantFactory> */
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::creating(function (Restaurant $restaurant) {
+            $restaurant->public_token ??= (string) Str::ulid();
+        });
+    }
 
     /**
      * Get the attributes that should be cast.

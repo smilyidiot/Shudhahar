@@ -12,7 +12,7 @@ class RestaurantPolicy
      * Determine whether the user can view any models (the full,
      * all-statuses restaurant directory).
      *
-     * Any authenticated role, 'public' included — this route sits behind
+     * Any authenticated role — this route sits behind
      * 'auth' middleware already. The truly public, no-login route
      * (restaurants.index) is a separate component and stays
      * verified-only there, so an anonymous visitor never sees an

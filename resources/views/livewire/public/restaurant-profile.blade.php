@@ -62,12 +62,29 @@
 
         <div class="grid sm:grid-cols-2 gap-3">
             @foreach ($categories as $docCategory)
+                @php($categoryStatus = $this->approvedCategories[$docCategory->value])
                 <div class="flex items-center gap-2.5 p-3 rounded-lg bg-stone-50">
-                    @if ($this->approvedCategories[$docCategory->value])
+                    @if ($categoryStatus['approved'])
                         <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                         </svg>
                         <span class="text-sm text-stone-700">{{ $docCategory->label() }}</span>
+                        @if ($categoryStatus['expiry_status'])
+                            <span @class([
+                                'ms-auto shrink-0 inline-block px-2 py-0.5 text-xs font-medium rounded-full',
+                                'bg-emerald-50 text-emerald-700' => $categoryStatus['expiry_status'] === 'valid',
+                                'bg-amber-50 text-amber-700' => $categoryStatus['expiry_status'] === 'expiring_soon',
+                                'bg-rose-50 text-rose-700' => $categoryStatus['expiry_status'] === 'expired',
+                            ])>
+                                @if ($categoryStatus['expiry_status'] === 'expired')
+                                    {{ __('Expired') }}
+                                @elseif ($categoryStatus['expiry_status'] === 'expiring_soon')
+                                    {{ __('Expiring soon') }}
+                                @else
+                                    {{ __('Valid') }}
+                                @endif
+                            </span>
+                        @endif
                     @else
                         <svg class="w-5 h-5 text-stone-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />

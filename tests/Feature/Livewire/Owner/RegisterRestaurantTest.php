@@ -92,12 +92,12 @@ class RegisterRestaurantTest extends TestCase
         $this->assertSame(1, Restaurant::where('owner_id', $owner->id)->count());
     }
 
-    public function test_a_public_user_cannot_register_a_restaurant(): void
+    public function test_a_non_owner_cannot_register_a_restaurant(): void
     {
-        $publicUser = User::factory()->create();
-        $publicUser->assignRole('public');
+        $officer = User::factory()->create();
+        $officer->assignRole('officer');
 
-        Livewire::actingAs($publicUser)
+        Livewire::actingAs($officer)
             ->test(RegisterRestaurant::class)
             ->set('name', 'Test Dhaba')
             ->set('address', '123 Marine Drive, Mumbai')

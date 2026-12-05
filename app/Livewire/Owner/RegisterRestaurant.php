@@ -10,6 +10,7 @@ use App\Models\Restaurant;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 use Livewire\WithFileUploads;
+use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class RegisterRestaurant extends Component
 {
@@ -208,6 +209,25 @@ class RegisterRestaurant extends Component
         }
 
         $this->existing = $this->existing->fresh('documents');
+    }
+
+    /**
+     * SVG rather than PNG — it's dependency-free (bacon-qr-code's PNG
+     * backend needs the Imagick extension, which isn't guaranteed to be
+     * available) and, being vector, it stays crisp printed at any size,
+     * which matters for something meant to be laminated at the premises.
+     */
+    public function downloadQr(): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $this->authorize('update', $this->existing);
+
+        $svg = QrCode::format('svg')->size(600)->generate(route('restaurants.show', $this->existing));
+
+        return response()->streamDownload(
+            fn () => print($svg),
+            str($this->existing->name)->slug().'-qr-code.svg',
+            ['Content-Type' => 'image/svg+xml']
+        );
     }
 
     public function render()

@@ -28,7 +28,7 @@ class Overview extends Component
         return view('livewire.dashboard.overview', match (true) {
             $user->hasRole('officer') => $this->officerData(),
             $user->hasRole('admin') => $this->adminData(),
-            default => $this->publicData(), // 'public' role (owner is handled by its own dashboard widget)
+            default => $this->publicData(), // generic fallback (owner is handled by its own dashboard widget)
         });
     }
 
@@ -69,7 +69,6 @@ class Overview extends Component
             'userCounts' => [
                 'owner' => User::role('owner')->count(),
                 'officer' => User::role('officer')->count(),
-                'public' => User::role('public')->count(),
                 'admin' => User::role('admin')->count(),
             ],
             'recentRestaurants' => Restaurant::with('owner')->latest()->take(5)->get(),
@@ -82,7 +81,7 @@ class Overview extends Component
     private function publicData(): array
     {
         return [
-            'role' => 'public',
+            'role' => 'guest',
             'totalRestaurants' => Restaurant::count(),
             'verifiedCount' => Restaurant::verified()->count(),
             'unverifiedCount' => Restaurant::where('status', '!=', RestaurantStatus::Verified->value)->count(),
