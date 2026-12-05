@@ -7,6 +7,7 @@ use App\Enums\DocumentStatus;
 use App\Models\Restaurant;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 #[Layout('layouts.public')]
 class RestaurantProfile extends Component
@@ -62,6 +63,21 @@ class RestaurantProfile extends Component
                 ]];
             })
             ->all();
+    }
+
+    /**
+     * Inline QR artwork for "scan or share this page" — only for a
+     * verified restaurant, since that's the only state the public route
+     * actually resolves for a guest (see mount()). Safe to embed raw:
+     * it's generated from our own route() URL, never from user input.
+     */
+    public function getQrCodeSvgProperty(): ?string
+    {
+        if ($this->restaurant->status->value !== 'verified') {
+            return null;
+        }
+
+        return QrCode::format('svg')->size(160)->generate(route('restaurants.show', $this->restaurant));
     }
 
     public function render()

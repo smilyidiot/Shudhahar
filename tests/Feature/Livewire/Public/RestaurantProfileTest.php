@@ -91,6 +91,28 @@ class RestaurantProfileTest extends TestCase
         $response->assertDontSee('secret-owner-upload.pdf');
     }
 
+    public function test_profile_shows_a_share_qr_code_for_a_verified_restaurant(): void
+    {
+        $restaurant = Restaurant::factory()->create(['status' => RestaurantStatus::Verified]);
+
+        $this->get(route('restaurants.show', $restaurant))
+            ->assertOk()
+            ->assertSee('Share This Restaurant')
+            ->assertSee(route('restaurants.qr-code', $restaurant), false);
+    }
+
+    public function test_preview_of_an_unverified_restaurant_has_no_share_qr_code(): void
+    {
+        $officer = User::factory()->create();
+        $officer->assignRole('officer');
+        $restaurant = Restaurant::factory()->create(['status' => RestaurantStatus::PendingReview]);
+
+        $this->actingAs($officer)
+            ->get(route('restaurants.show', $restaurant))
+            ->assertOk()
+            ->assertDontSee('Share This Restaurant');
+    }
+
     public function test_officer_can_preview_an_unverified_restaurant_profile(): void
     {
         $officer = User::factory()->create();

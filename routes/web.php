@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DocumentFileController;
+use App\Http\Controllers\RestaurantQrCodeController;
 use App\Livewire\Officer\ReviewQueue;
 use App\Livewire\Officer\ReviewRestaurant;
 use App\Livewire\Owner\RegisterRestaurant;
@@ -18,6 +19,7 @@ Route::get('/', function () {
 // Public — no auth required, open to anyone.
 Route::get('restaurants', SearchRestaurants::class)->name('restaurants.index');
 Route::get('restaurants/{restaurant:public_token}', RestaurantProfile::class)->name('restaurants.show');
+Route::get('restaurants/{restaurant:public_token}/qr-code', RestaurantQrCodeController::class)->name('restaurants.qr-code');
 
 Route::view('dashboard', 'dashboard')
     ->middleware(['auth', 'verified'])
